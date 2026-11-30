@@ -107,3 +107,33 @@
 本轮不顺手改绿既有红：媒体引用 symlink EPERM、ui-theme apply.client.spec.ts 的退役行断言、CSS 语料门禁的既有越界、components 文案断言、casts 基线漂移、翻译配对在其他包的漂移——这些在交付说明中逐一列出并标注归属。
 
 本次引入的红必须为绿：焦点环语料、字段高度契约、行操作可达性、宿主导入断链、composer fade 计算值契约、默认模型链路断言与实现的一致性、远端 mock 端点登记、注册表后端清单期望。
+
+---
+
+## 8. 发布（v2.1.0）
+
+用户在本轮末解除「不编译安装包」的约束，要求按规格编译安装包，版本 v2.1.0，落在先前说明的共享缓存目录。
+
+| 项 | 值 |
+|---|---|
+| 产物 | `E:/dependency-cache/cetusprism/dist/CetusPrism-v2.1.0-setup.exe` |
+| 体积 | 171.8 MB（未打包载荷 703.7 MB / 14434 个文件） |
+| 版本元数据 | FileVersion 2.1.0，ProductVersion 2.1.0 |
+| SHA256 | `CB2A6E3C76C43B73847F25FB0476D3EBFA984512E613BA3F4863C2BB472EC249` |
+| 签名 | 无（构建机无签名证书，electron-builder 跳过签名） |
+| 构建命令 | `pnpm run package:win`（build:native-system → build:lib → build:web → tauri shell → NSIS） |
+
+**版本同步**：根 `package.json`、`apps/desktop`、`apps/electron` 与 `docs/UPSTREAM.alignment.json` 的 `productVersion` 同步到 2.1.0；工作区包版本 `0.2.1-alpha.1` 不变；CHANGELOG 顶部段落按仓库既有做法直接改名为 `[2.1.0] - 2026-11-30`。
+
+**发布过程中修掉的两处真实缺陷**
+
+| 缺陷 | 现象 | 修法 |
+|---|---|---|
+| 离线载荷门禁在 Windows 上从未真正执行 | `scripts/check-offline-pack.mjs` 用绝对路径做 ESM 动态导入，Node 只接受 file URL，脚本在本机直接启动失败 | 改为 `pathToFileURL`；修正后本机跑通并通过（无禁用路径、无 CRT 依赖） |
+| 正式版基线下的打包运行版本用例 | 用例硬拼「产品版本.日期.序号」，预发布基线成立、正式版基线不合法（正式版须以 `test` 字段开头），打包配置拒绝该构建版本，预发布推送被拦下 | 用例改用仓库自己的 `desktopBuildVersionPrefix` 从产品版本派生，两种基线都成立 |
+
+**新增限制与说明**
+
+- 安装包未签名，用户端会看到未知发布者提示。
+- 载荷明显变大：随包携带官方 Codex CLI 的 Windows 原生二进制（`@openai/codex-win32-x64` 未压缩 377.4 MB，其中 codex.exe 281.7 MB、code-mode-host 69.1 MB），这是 Codex 执行后端进入产品包络的直接结果；非 Windows 平台的预编译包已在打包时裁剪 5 个。
+- 仓库既有的 `scripts/**` 用例自漂移（25 个文件）与本轮改动无关，也不落在推送前聚焦门禁的范围内，未在本轮处理。

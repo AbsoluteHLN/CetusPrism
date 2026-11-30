@@ -19,6 +19,9 @@
 - **默认模型保存不再泄漏调用方的后续修改**：`saveSelection` 此前跨过一次 await 才读取选择对象，调用方在 await 期间改写对象时，落库值会跟着变；现在在调用时快照选择值。
 - **远端 mock 与注册表用例跟上在途改动**：远端默认响应表登记了新的 `session/initializeDefaultModel` 端点，注册表的执行后端清单断言覆盖 DSH、Pi、ZCode 与 Codex 四个后端。
 - **规格升到 v1.1**：`dev-docs/2026-11-30-frontend-polish-spec.zh.md` 记录 12 个原子任务、排他写入范围、KyperWorkflow 规划器给出的 4 波次/6 批次与关键路径，以及本轮修掉的 5 处真实回归与未验证项。
+- **离线载荷门禁在 Windows 上重新可用**：`scripts/check-offline-pack.mjs` 用绝对路径做 ESM 动态导入，Node 只接受 file URL，因此这道 Windows 载荷门禁在本机从未真正执行过；改为 file URL 后本机跑通并通过（无禁用路径、无 CRT 依赖）。
+- **正式版产品版本下的打包运行版本用例**：用例此前硬拼「产品版本.日期.序号」，预发布基线成立、正式版基线不成立（正式版必须以 `test` 字段开头），打包配置会拒绝该构建版本；现在用例用仓库自己的前缀助手从产品版本派生，两种基线都成立。
+- **发布 v2.1.0 安装包**：Windows x64 安装包落在共享缓存目录 `E:/dependency-cache/cetusprism/dist`（`CetusPrism-v2.1.0-setup.exe`，171.8 MB，SHA256 `CB2A6E3C76C43B73847F25FB0476D3EBFA984512E613BA3F4863C2BB472EC249`，未签名）。
 - **规格与证据**：[dev-docs/2026-11-30-frontend-polish-spec.zh.md](dev-docs/2026-11-30-frontend-polish-spec.zh.md) 记录了任务图、排他写入范围、波次与未验证项（codex/pi/zcode 真机协议握手因本机无可执行文件标 not_run）。
 ## [2.0.3-prelease-2026-11-26-D] - 2026-11-26
 

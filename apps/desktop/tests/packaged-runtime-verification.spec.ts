@@ -63,10 +63,16 @@ describe('packaged runtime verification', () => {
       await import('node:fs/promises').then(async fs => fs.readFile(new URL('../package.json', import.meta.url), 'utf8')),
     ) as { version: string }).version
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+    // The build version carries the product version's own form: a prerelease
+    // base repeats its fields, a stable base opens the 'test' field. Composing
+    // it from the product version keeps this valid for either base.
+    const { desktopBuildVersionPrefix, validateDesktopBuildVersion } = await import('../scripts/desktop-build-version.mjs')
+    const buildVersion = validateDesktopBuildVersion(
+      `${desktopBuildVersionPrefix(productVersion)}20260921.1`, productVersion)
     verifyDesktopRuntime.mockClear()
     const config = createElectronBuilderConfig(
-      { ...ENVIRONMENT, DSH_DESKTOP_BUILD_VERSION: `${productVersion}.20260921.1` }, 'win32', 'x64')
-    expect(config.extraMetadata).toMatchObject({ version: `${productVersion}.20260921.1` })
+      { ...ENVIRONMENT, DSH_DESKTOP_BUILD_VERSION: buildVersion }, 'win32', 'x64')
+    expect(config.extraMetadata).toMatchObject({ version: buildVersion })
     await config.afterPack(CONTEXT as never)
     expect(verifyDesktopRuntime.mock.calls[0]?.[1]).toBe(productVersion)
   })

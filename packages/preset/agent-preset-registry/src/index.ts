@@ -159,6 +159,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     externalRuntimes: z.object({
       pi: z.string(),
       zcode: z.string(),
+      codex: z.string(),
     }).default({}).volatile(),
   })
   private readonly owner: Context
@@ -204,7 +205,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const commands = (typeof (raw as { get?: () => unknown })?.get === 'function'
       ? (raw as { get: () => Record<string, string | undefined> }).get()
       : raw as Record<string, string | undefined>) ?? {}
-    for (const id of ['pi', 'zcode'] as const) {
+    for (const id of ['pi', 'zcode', 'codex'] as const) {
       const command = commands[id]
       const named = command !== undefined && command.trim().length > 0
       const options: ExternalRuntimeLocatorOptions = named ? { command } : {}

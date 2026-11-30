@@ -21,7 +21,7 @@ import { readBackendCatalog } from './backend-store.ts'
 import { AGENT_PRESET_SETTINGS_NS } from './settings-store.ts'
 
 /** The external runtimes an execution backend can run on. */
-export type AgentRuntimeId = 'pi' | 'zcode'
+export type AgentRuntimeId = 'pi' | 'zcode' | 'codex'
 
 /** One external runtime as the settings section renders it. */
 export interface AgentRuntimeOption {
@@ -39,6 +39,8 @@ export interface AgentRuntimeOption {
   readonly availability: 'ready' | 'unconfigured' | 'incompatible'
   /** Why it cannot start a session; absent when it can. */
   readonly reason?: string
+  /** Upstream repository or source URL when the host published one. */
+  readonly source?: string
 }
 
 /** The external-runtime settings page state. */
@@ -67,7 +69,7 @@ const INITIAL: AgentRuntimeState = {
  */
 export function runtimeOptions(backends: readonly AgentBackendRow[]): AgentRuntimeOption[] {
   return backends.flatMap((row) => {
-    if (row.id !== 'pi' && row.id !== 'zcode') return []
+    if (row.id !== 'pi' && row.id !== 'zcode' && row.id !== 'codex') return []
     return [{
       id: row.id,
       name: row.name,
@@ -76,6 +78,7 @@ export function runtimeOptions(backends: readonly AgentBackendRow[]): AgentRunti
       version: row.version,
       availability: row.availability,
       ...row.reason === undefined ? {} : { reason: row.reason },
+      ...row.source === undefined ? {} : { source: row.source },
     }]
   })
 }

@@ -286,6 +286,24 @@ function parseRefs(section: unknown, filename: string): Map<string, string> {
   return entries
 }
 
+/**
+ * Coerce a grant payload's numeric `version` when YAML spelled it as a string.
+ *
+ * A quoted scalar in `.credentials.yaml` parses as a string; connection and
+ * account owners compare that field to numeric literals at activation time.
+ * @param payload - the grant payload read from disk.
+ * @returns the payload with a canonical numeric version when coercion applies.
+ */
+function normalizeGrantPayload(payload: unknown): unknown {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return payload
+  const fields = payload as Record<string, unknown>
+  const version = fields['version']
+  if (typeof version !== 'string') return payload
+  const parsed = Number(version)
+  if (!Number.isSafeInteger(parsed) || String(parsed) !== version.trim()) return payload
+  return { ...fields, version: parsed }
+}
+
 /** Admit a `records` section: `<scope>/<id>` keys over tagged record mappings. */
 function parseRecords(section: unknown, filename: string): Map<string, CredentialRecord> {
   const entries = new Map<string, CredentialRecord>()
@@ -350,8 +368,9 @@ function parseRecord(key: string, value: unknown, filename: string): CredentialR
     if (!('payload' in fields)) {
       throw new Error(`credentials-local: record "${key}" in ${filename} has no payload`)
     }
-    assertJsonValue(`record "${key}" payload in ${filename}`, fields['payload'], new Set())
-    return { kind: 'grant', payload: fields['payload'] }
+    const payload = normalizeGrantPayload(fields['payload'])
+    assertJsonValue(`record "${key}" payload in ${filename}`, payload, new Set())
+    return { kind: 'grant', payload }
   }
   if (kind === undefined) throw new Error(`credentials-local: record "${key}" in ${filename} has no kind`)
   throw new Error(`credentials-local: record "${key}" in ${filename} has unknown kind ${JSON.stringify(kind)}`)

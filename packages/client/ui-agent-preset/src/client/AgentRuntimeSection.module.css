@@ -19,6 +19,27 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.nativeNote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--dsw-radius-lg);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-settings-card-fill) 88%, var(--dsw-alias-label-primary) 12%);
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+}
+
+.cardLink {
+  font-size: 12px;
+  color: var(--dsw-alias-accent-primary);
+  text-decoration: none;
+}
+
+.cardLink:hover {
+  text-decoration: underline;
+}
+
 /* One card per runtime, like the preset roster beside it: a runtime is a
    thing the deployment picks, and its state is what tells them apart. */
 .cards {

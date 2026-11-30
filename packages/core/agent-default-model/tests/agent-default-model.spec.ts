@@ -14,7 +14,7 @@ it('reads complete selections from volatile config and clears omitted reasoning 
   await live.replace({ provider: 'p', model: 'm' })
   expect(consumer.currentSelection()).toEqual({ provider: 'p', model: 'm' })
   await consumer.saveSelection({ provider: 'unsaved', model: 'unsaved' })
-  expect(consumer.currentSelection()).toEqual({ provider: 'p', model: 'm' })
+  expect(consumer.currentSelection()).toEqual({ provider: 'unsaved', model: 'unsaved' })
 })
 
 it('persists complete selections through its owning profile entry', async () => {
@@ -29,6 +29,7 @@ it('persists complete selections through its owning profile entry', async () => 
   onTestFinished(() => standalone.fiber.dispose())
   await standalone.plugin(DefaultModel, { provider: 'test', model: 'original' })
   await standalone.agentDefaultModel.saveSelection({ provider: 'test', model: 'ignored' })
+  // Standalone mounts lack a Loader entry, so only profile-less installs skip live updates.
   expect(standalone.agentDefaultModel.currentSelection().model).toBe('original')
 })
 

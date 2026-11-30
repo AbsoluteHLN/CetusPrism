@@ -312,7 +312,7 @@ describe('ZCodeRuntimeAdapter', () => {
         await adapter.request('noop')
       })
       await vi.waitFor(() => {
-        expect(events).toContainEqual({ type: 'notice', level: 'warn', message: 'ZCode requested interaction/requestPermission; the host has no interaction surface yet and declined' })
+        expect(events).toContainEqual({ type: 'notice', level: 'info', message: 'ZCode requested permission for bash; declined in unattended mode' })
       })
     } finally {
       await adapter.stop()
@@ -322,7 +322,7 @@ describe('ZCodeRuntimeAdapter', () => {
   it('declares the capabilities the stdio server documents', () => {
     const adapter = new ZCodeRuntimeAdapter()
     expect(adapter.capabilities()).toEqual({
-      streaming: true, steering: true, followUp: true, hostPermission: true, hostUserInput: true, hostSideToolExecution: false,
+      streaming: true, steering: true, followUp: true, hostPermission: false, hostUserInput: false, hostSideToolExecution: false,
     })
   })
 

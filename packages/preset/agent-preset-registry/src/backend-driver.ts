@@ -15,7 +15,9 @@
 import type { AgentDriverFactory } from '@deepseek-ai/dsh-agent'
 import { EXTERNAL_RUNTIME_UPSTREAMS, type ExternalRuntimeId } from './external-runtime.ts'
 import { PiRuntimeAdapter } from './external-runtime-pi.ts'
+import { CodexRuntimeAdapter } from './external-runtime-codex.ts'
 import { ZCodeRuntimeAdapter } from './external-runtime-zcode.ts'
+import { createCodexLoopDriver } from './codex-loop-agent.ts'
 import { createPiLoopDriver } from './pi-loop-agent.ts'
 import { createZCodeLoopDriver } from './zcode-loop-agent.ts'
 
@@ -51,5 +53,8 @@ export function externalBackendDriver(
   if (id === 'pi') {
     return createPiLoopDriver(new PiRuntimeAdapter({ ...shared, args: [...upstream.args] }))
   }
-  return createZCodeLoopDriver(new ZCodeRuntimeAdapter({ ...shared, args: [...upstream.args] }))
+  if (id === 'zcode') {
+    return createZCodeLoopDriver(new ZCodeRuntimeAdapter({ ...shared, args: [...upstream.args] }))
+  }
+  return createCodexLoopDriver(new CodexRuntimeAdapter(shared))
 }

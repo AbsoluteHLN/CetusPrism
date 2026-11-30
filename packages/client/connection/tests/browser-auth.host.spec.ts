@@ -1,6 +1,6 @@
 /** Browser launch-token and persistent-cookie behavior. */
 
-import { createHmac } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CredentialProvider } from '@deepseek-ai/dsh-credentials'
 import { BrowserAuth } from '../src/browser-auth.ts'
@@ -248,6 +248,15 @@ describe('BrowserAuth', () => {
     expect(reactivated.isAuthenticated(request('/', '127.0.0.1:3080', { cookie: first.cookie }))).toBe(false)
     expect(reactivated.isAuthenticated(request('/', '127.0.0.1:3080', { cookie: second.cookie }))).toBe(true)
     expect(store).toMatchObject({ reads: 0, modifies: 2 })
+  })
+
+  it('accepts a stringified stored-secret version from the credential file', async () => {
+    const store = new RecordCredentials()
+    store.record = {
+      kind: 'grant',
+      payload: { version: '1', secret: randomBytes(32).toString('base64url') },
+    }
+    await expect(createAuth(store)).resolves.toBeDefined()
   })
 
   it('fails loud on an invalid owner record instead of replacing it', async () => {

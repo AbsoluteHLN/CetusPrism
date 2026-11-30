@@ -64,7 +64,7 @@ export type AgentBackendAvailability = 'ready' | 'unconfigured' | 'incompatible'
  */
 export interface AgentBackendRow {
   /** Stable backend identity. */
-  readonly id: 'dsh' | 'pi' | 'zcode'
+  readonly id: 'dsh' | 'pi' | 'zcode' | 'codex'
   /** Display name of the backend. */
   readonly name: string
   /**

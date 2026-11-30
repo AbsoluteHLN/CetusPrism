@@ -41,6 +41,8 @@ export type AgentPresetSettingsKey =
   | 'backendSwitchRefused'
   | 'runtimeNav'
   | 'runtimeSectionIntro'
+  | 'runtimeNativeNote'
+  | 'runtimeUpstreamLink'
   | 'runtimeCommandLabel'
   | 'runtimeCommandHint'
   | 'runtimeSave'
@@ -91,7 +93,7 @@ export const en: Record<AgentPresetSettingsKey, string> = {
   createPluginUnavailable: 'Temporarily unavailable. Reopen this menu to retry',
   createPluginMissing: 'Creator mode is not included in this configuration',
 
-  backendSeatHint: 'Choose the execution backend for your new task',
+  backendSeatHint: 'Execution backend for the next new session (DSH / Pi / ZCode / Codex — parallel; shared chat UI only)',
   backendVersion: 'Version',
   backendUnconfigured: 'No runtime is installed for this backend',
   backendIncompatible: 'The installed runtime does not match this version',
@@ -100,7 +102,9 @@ export const en: Record<AgentPresetSettingsKey, string> = {
 
   runtimeNav: 'Execution backends',
   runtimeSectionIntro:
-    'Pi and ZCode can run the agent on their own runtime. CetusPrism looks for them on PATH; name the executable here when it lives somewhere else. DSH itself always stays available.',
+    'Pi, ZCode, and Codex run the agent on their own official stdio protocol. CetusPrism only locates and speaks to them — install each upstream from its repository, then name the executable here when it is not on PATH. DSH (native loop) is always available and does not use this page.',
+  runtimeNativeNote: 'DSH is CetusPrism built-in agent loop (models, tools, DeepSeek account). External backends below are parallel: they reuse only the chat shell.',
+  runtimeUpstreamLink: 'Official repository',
   runtimeCommandLabel: 'Executable',
   runtimeCommandHint: 'Leave empty to look up {command} on PATH',
   runtimeSave: 'Save',
@@ -149,7 +153,7 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
   createPluginUnavailable: '暂时不可用，请重新打开菜单重试',
   createPluginMissing: '当前配置未提供创造模式',
 
-  backendSeatHint: '选择新任务使用的执行底座',
+  backendSeatHint: '下一个新会话的执行底座（DSH / Pi / ZCode / Codex 并行，仅共用对话界面）',
   backendVersion: '版本',
   backendUnconfigured: '未安装该底座的运行时',
   backendIncompatible: '已安装的运行时与当前版本不兼容',
@@ -158,7 +162,9 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
 
   runtimeNav: '执行底座',
   runtimeSectionIntro:
-    'Pi 与 ZCode 可以用自己的运行时执行 Agent。CetusPrism 默认在 PATH 中查找；若运行时装在其他位置，请在此填写可执行文件路径。DSH 自身始终可用。',
+    'Pi、ZCode、Codex 在各自官方 stdio 协议上执行 Agent。CetusPrism 只负责定位与通信——请从上游仓库安装运行时；若不在 PATH 上，在此填写可执行文件。DSH（内置循环）始终可用，不在此页配置。',
+  runtimeNativeNote: 'DSH 是 CetusPrism 内置 Agent 循环（模型、工具、DeepSeek 账号）。下列外部底座与之并行，仅共用对话界面。',
+  runtimeUpstreamLink: '官方仓库',
   runtimeCommandLabel: '可执行文件',
   runtimeCommandHint: '留空则从 PATH 查找 {command}',
   runtimeSave: '保存',

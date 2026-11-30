@@ -1,7 +1,7 @@
 /**
  * The execution-backend settings section.
  *
- * Pi and ZCode run the agent on their own runtime, and CetusPrism finds that
+ * Pi, ZCode, and Codex run the agent on their own official runtime; CetusPrism finds that
  * runtime on the PATH by default. An operator who installed the runtime
  * elsewhere names the executable here — this page is the one place the
  * deployment says which runtime it means.
@@ -62,6 +62,9 @@ function RuntimeRow({
       </Tag>
     </div>
     <p className={css.cardStatus}>{status}</p>
+    {option.source?.startsWith('http') === true ? (
+      <a className={css.cardLink} href={option.source} target="_blank" rel="noreferrer">{t('runtimeUpstreamLink')}</a>
+    ) : null}
     <div className={css.field}>
       <label className={css.fieldLabel} htmlFor={`agent-runtime-${option.id}`}>{t('runtimeCommandLabel')}</label>
       <Input
@@ -102,6 +105,7 @@ export function AgentRuntimeSection({ useAgentRuntime, load, save, t }: AgentRun
   return <section className={css.section}>
     <h2 className={css.title}>{t('runtimeNav')}</h2>
     <p className={css.intro}>{t('runtimeSectionIntro')}</p>
+    <p className={css.nativeNote}>{t('runtimeNativeNote')}</p>
     {state.error === null ? null : <p className={css.error} role="alert">{state.error}</p>}
     {state.status === 'unavailable' ? <p className={css.intro}>{t('runtimeUnavailable')}</p> : null}
     <ul className={css.cards}>

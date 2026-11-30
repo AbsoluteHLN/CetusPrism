@@ -27,6 +27,8 @@ describe('external runtime upstreams', () => {
     expect(EXTERNAL_RUNTIME_UPSTREAMS.zcode.repo).toBe('https://github.com/zai-org/ZCode')
     expect(EXTERNAL_RUNTIME_UPSTREAMS.zcode.command).toBe('zcode')
     expect(EXTERNAL_RUNTIME_UPSTREAMS.zcode.args).toEqual(['app-server', '--stdio'])
+    expect(EXTERNAL_RUNTIME_UPSTREAMS.codex.command).toBe('codex')
+    expect(EXTERNAL_RUNTIME_UPSTREAMS.codex.args).toEqual(['app-server', '--stdio'])
   })
 
   it('gives both upstreams the same protocol shape', () => {

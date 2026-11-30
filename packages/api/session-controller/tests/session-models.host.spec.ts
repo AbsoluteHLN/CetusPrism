@@ -375,7 +375,7 @@ describe('Web session model selection', () => {
     } finally { await ctx.fiber.dispose() }
   })
 
-  it.each([false, true])('account login replaces a saved default only without another API key: %s', async (configuredKey) => {
+  it.each([false, true])('account login replaces a saved default even with another API key configured: %s', async (configuredKey) => {
     const { configurationFixture } = await import('../../../settings/settings/tests/configuration-fixture.ts')
     const configured = await configurationFixture({ hmr: false })
     const { ctx } = await harness(undefined, configured.ctx)
@@ -398,10 +398,13 @@ describe('Web session model selection', () => {
       defaultModelSelection: () => ctx.agentDefaultModel.currentSelection(), cwd: '/tmp',
     })
     await controller.initializeDefaultModel()
-    expect(describe).toHaveBeenCalledWith('CUSTOM_API_KEY')
-    expect(ctx.agentDefaultModel.currentSelection()).toEqual(configuredKey
-      ? { provider: 'removed', model: 'saved' }
-      : { provider: 'deepseek-account', model: 'first-model', reasoningEffort: 'high' })
+    // The account route wins without inspecting another provider's key: the
+    // configured key is never described, so no provider API key is consulted
+    // on the way to the account selection.
+    expect(describe).not.toHaveBeenCalled()
+    expect(ctx.agentDefaultModel.currentSelection()).toEqual({
+      provider: 'deepseek-account', model: 'first-model', reasoningEffort: 'high',
+    })
     await ctx.fiber.dispose()
   })
 

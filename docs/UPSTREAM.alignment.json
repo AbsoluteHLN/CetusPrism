@@ -6,7 +6,7 @@
   "upstreamCommit": "ce7073d51254c26cd63b22a60835b8f948deb447",
   "priorReviewedTag": "dsh-v0.2.1-rc.2",
   "priorReviewedCommit": "687f282e8625c6b8d11ff58211a90524be2e4317",
-  "productVersion": "2.0.2-prelease-2026-11-22-A",
+  "productVersion": "2.0.3-prelease-2026-11-26-D",
   "workspacePackageVersion": "0.2.1-alpha.1",
   "verifiedOn": "2026-11-01",
   "integrationStatus": "selected-backport-validated",
@@ -113,6 +113,48 @@
           "goldenOccurrences": 5,
           "status": "preserved — every occurrence re-asserted, none overwritten by upstream text"
         }
+    },
+    "fifthFetch": {
+      "fetchedOn": "2026-11-25",
+      "latestTag": "dsh-v0.2.3-alpha.2",
+      "latestTagCommit": "5d8fdab85addfce3dbb133b7f00b868c63d2ac64",
+      "latestCommit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "reviewWorktree": "E:/dependency-cache/cetusprism/upstream-dsh-0.2.3-alpha.2",
+      "remoteName": "official",
+      "deltaSinceFourthFetch": {
+        "from": "fcc0ad462172522aaf5c93a7b2e01f6b9f0b0159",
+        "to": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+        "commits": 3124,
+        "filesChanged": 8655,
+        "meaning": "Tag-topology delta since the fourth fetch tip, not a local merge scope. Histories still share no merge base; integration stays selective backport under selectionRule.",
+        "reviewStatus": "reviewed-fifth-round-credential-chains"
+      },
+      "localBackportsThisRound": [
+        {
+          "area": "host startup / credentials",
+          "paths": [
+            "packages/client/connection/src/browser-auth.ts",
+            "packages/credentials/credentials-local/src/index.ts",
+            "packages/credentials/deepseek-account-platform/src/index.ts"
+          ],
+          "reason": "YAML grant version \"1\" prevented client-connection activation and blocked the whole Host; upstream dsh-v0.2.3-alpha.2 host-authentication-token still uses strict numeric equality."
+        }
+      ],
+      "cetusProductAnchors": {
+        "2.0.3-prelease-2026-11-26-A": {
+          "compatibilityDoc": "dev-docs/2026-11-26-v2.0.3-chain-compatibility.zh.md",
+          "accountModelChainDoc": "dev-docs/2026-11-26-deepseek-account-model-chain.zh.md",
+          "verifiedOn": "2026-11-26",
+          "focusChains": [
+            "client-connection browser-session grant version",
+            "credentials-local grant normalizeGrantPayload",
+            "deepseek-account-platform grant parse and dual HTTP envelope",
+            "llm-deepseek-account catalog gate",
+            "session-controller modelCatalog and initializeDefaultModel",
+            "client credentials/record-updated catalog refresh"
+          ]
+        }
+      }
     }
   },
   "reviewed": {

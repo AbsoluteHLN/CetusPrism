@@ -84,7 +84,7 @@ The balance card shows recharge funds and bonus credit in separate rows. While s
 A failed account-details read says so in the status line instead of the generic unavailable copy, and the same card offers a Sign in again entry: a user does not have to sign out before trying again. The entry is absent while the details are readable.
 
 
-A successful login selects the first available `deepseek-account` model as the default when no other provider has a configured API key, even if a previous default was saved. Configured keys preserve the existing default even when their provider has no available models. Session-specific selections remain unchanged.
+After a successful sign-in, or on Desktop cold start when stored account credentials resume, the first available `deepseek-account` model becomes the deployment default whenever the account catalog is non-empty, even when other providers have configured API keys or a non-account default was saved. Session-specific selections remain unchanged.
 
 <a id="model-experience"></a>
 ## Model Experience

@@ -370,10 +370,10 @@ it('reports every process-global service published by a preset', async () => {
 })
 
 describe('execution backends', () => {
-  it('offers DSH, Pi and ZCode over the remote contract', async () => {
+  it('offers DSH, Pi, ZCode and Codex over the remote contract', async () => {
     const ctx = await setup()
     const catalog = ctx.agentPresets.remoteExportBackends()
-    expect(catalog.backends.map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode'])
+    expect(catalog.backends.map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
     expect(catalog.backends[0]).toMatchObject({ availability: 'ready', version: 'native' })
     expect(catalog.backends[1]).toMatchObject({ availability: 'unconfigured' })
   })

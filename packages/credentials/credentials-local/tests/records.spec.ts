@@ -2,6 +2,7 @@
 // presence rather than content answers "configured", and every write goes
 // through one serialized read-modify-write so a rotating credential cannot be
 // lost between processes.
+import { randomBytes } from 'node:crypto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -16,6 +17,7 @@ function writeCredentials(file: string, text: string): Promise<void> {
   return writeFile(file, text, { mode: 0o600 })
 }
 
+const BROWSER_SESSION = credentialKey('client-connection', 'browser-session')
 const CODEX = credentialKey('llm-pi-ai', 'openai-codex')
 const BEDROCK = credentialKey('llm-pi-ai', 'amazon-bedrock')
 const OTHER_OWNER = credentialKey('llm-kimi', 'openai-codex')
@@ -76,6 +78,25 @@ describe('credential keys', () => {
 })
 
 describe('record storage', () => {
+  it('coerces a decimal grant version written as a YAML string', async () => {
+    const dir = await tempDir()
+    const path = join(dir, '.credentials.yaml')
+    const secret = randomBytes(32).toString('base64url')
+    await writeCredentials(path, [
+      'version: 1',
+      'records:',
+      `  ${BROWSER_SESSION}:`,
+      '    kind: grant',
+      '    payload:',
+      '      version: "1"',
+      `      secret: ${secret}`,
+      '',
+    ].join('\n'))
+    const ctx = await boot({ path, watch: false })
+    const record = await ctx.credentials.readRecord(BROWSER_SESSION)
+    expect(record).toMatchObject({ kind: 'grant', payload: { version: 1, secret } })
+  })
+
   it('returns a grant payload exactly as its owner wrote it', async () => {
     const dir = await tempDir()
     const ctx = await boot({ path: join(dir, '.credentials.yaml'), watch: false })

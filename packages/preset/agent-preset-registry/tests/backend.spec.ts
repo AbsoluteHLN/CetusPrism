@@ -8,11 +8,12 @@ import {
 } from '../src/backend.ts'
 
 describe('execution backend catalog', () => {
-  it('exposes DSH, Pi, and ZCode as separate backends', () => {
-    expect(builtinAgentBackendCatalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode'])
+  it('exposes DSH, Pi, ZCode, and Codex as separate backends', () => {
+    expect(builtinAgentBackendCatalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
     expect(builtinAgentBackendCatalog()[0]).toMatchObject({ id: 'dsh', availability: 'ready' })
     expect(builtinAgentBackendCatalog()[1]).toMatchObject({ id: 'pi', availability: 'unconfigured' })
     expect(builtinAgentBackendCatalog()[2]).toMatchObject({ id: 'zcode', availability: 'unconfigured' })
+    expect(builtinAgentBackendCatalog()[3]).toMatchObject({ id: 'codex', availability: 'unconfigured' })
   })
 
   it('only marks an external backend ready after an explicit compatible probe', () => {
@@ -26,6 +27,7 @@ describe('execution backend catalog', () => {
   it('keeps old configuration compatible and rejects unknown ids', () => {
     expect(parseBuiltinAgentBackend(undefined)).toBe('dsh')
     expect(parseBuiltinAgentBackend('pi')).toBe('pi')
+    expect(parseBuiltinAgentBackend('codex')).toBe('codex')
     expect(() => parseBuiltinAgentBackend('opencode')).toThrow(BuiltinAgentBackendSelectionError)
   })
 
@@ -42,7 +44,7 @@ describe('execution backend catalog', () => {
 describe('execution backend registry', () => {
   it('keeps an unregistered backend visible and unconfigured', () => {
     const registry = new BuiltinAgentBackendRegistry()
-    expect(registry.catalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode'])
+    expect(registry.catalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
     expect(registry.catalog().find(backend => backend.id === 'zcode')).toMatchObject({ availability: 'unconfigured' })
     expect(() => registry.resolve('zcode')).toThrow(BuiltinAgentBackendSelectionError)
   })
@@ -54,7 +56,7 @@ describe('execution backend registry', () => {
       describe: () => ({ version: '3.16.2', source: 'external-runtime', installed: true, compatible: true }),
     })
     expect(registry.resolve('zcode')).toMatchObject({ availability: 'ready', version: '3.16.2' })
-    expect(registry.wireCatalog().backends).toHaveLength(3)
+    expect(registry.wireCatalog().backends).toHaveLength(4)
 
     dispose()
     expect(registry.catalog().find(backend => backend.id === 'zcode')).toMatchObject({ availability: 'unconfigured' })

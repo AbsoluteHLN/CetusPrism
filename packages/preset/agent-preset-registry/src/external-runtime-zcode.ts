@@ -10,7 +10,7 @@
  * session-event envelopes, normalized into the shared external-runtime face.
  */
 
-import { awaitRuntimeIdle, EXTERNAL_RUNTIME_UPSTREAMS, parseRuntimeFrame, raceAbortSignal, runtimeAbortError, type ExternalRuntimeAdapter, type ExternalRuntimeCapabilities, type ExternalRuntimeEvent } from './external-runtime.ts'
+import { awaitRuntimeIdle, EXTERNAL_RUNTIME_UPSTREAMS, parseRuntimeFrame, raceAbortSignal, runtimeAbortError, type ExternalRuntimeAdapter, type ExternalRuntimeCapabilities, type ExternalRuntimeEvent, type RuntimeRequestId } from './external-runtime.ts'
 import { openRuntimeTransport, RuntimeRequests, type RuntimeTransport } from './external-runtime-transport.ts'
 
 /** Construction options for the ZCode adapter. */
@@ -37,8 +37,10 @@ const ZCODE_CAPABILITIES: ExternalRuntimeCapabilities = {
   streaming: true,
   steering: true,
   followUp: true,
-  hostPermission: true,
-  hostUserInput: true,
+  // Unattended stdio mode: the adapter declines interaction server requests
+  // with structured results instead of surfacing a host permission UI.
+  hostPermission: false,
+  hostUserInput: false,
   hostSideToolExecution: false,
 }
 
@@ -186,6 +188,40 @@ export class ZCodeRuntimeAdapter implements ExternalRuntimeAdapter {
     for (const listener of this.listeners) listener(event)
   }
 
+  /**
+   * Answer server-to-client interaction requests in unattended mode.
+   *
+   * The app-server expects a JSON-RPC result, not a transport hang or a bare
+   * method-not-found error. Declines mirror the subagent posture: permissions
+   * and user input are not brokered through the shared chat shell.
+   */
+  private answerZCodeServerRequest(method: string, id: RuntimeRequestId, params: unknown): void {
+    const payload = (params ?? {}) as Record<string, unknown>
+    switch (method) {
+      case 'interaction/requestPermission':
+        this.transport?.write(`${JSON.stringify({
+          id,
+          result: { granted: false, reason: 'CetusPrism runs ZCode unattended; install ZCode locally for interactive approvals' },
+        })}\n`)
+        this.emit({
+          type: 'notice',
+          level: 'info',
+          message: `ZCode requested permission for ${String(payload.toolName ?? 'a tool')}; declined in unattended mode`,
+        })
+        return
+      case 'interaction/requestUserInput':
+        this.transport?.write(`${JSON.stringify({ id, result: { answers: {} } })}\n`)
+        this.emit({ type: 'notice', level: 'info', message: 'ZCode requested user input; declined in unattended mode' })
+        return
+      default:
+        this.transport?.write(`${JSON.stringify({
+          id,
+          error: { code: -32601, message: `host does not implement ${method}` },
+        })}\n`)
+        this.emit({ type: 'notice', level: 'warn', message: `ZCode requested ${method}; the host declined` })
+    }
+  }
+
   private onLine(line: string): void {
     const frame = parseRuntimeFrame(line)
     if (frame === undefined) return
@@ -204,11 +240,7 @@ export class ZCodeRuntimeAdapter implements ExternalRuntimeAdapter {
       return
     }
     if (frame.kind === 'request') {
-      // Server-to-client requests (interaction/requestPermission,
-      // interaction/requestUserInput) have no host consumer yet: answer with a
-      // structured refusal rather than leaving the server waiting forever.
-      this.transport?.write(`${JSON.stringify({ id: frame.id, error: { code: -32601, message: `host does not implement ${frame.method}` } })}\n`)
-      this.emit({ type: 'notice', level: 'warn', message: `ZCode requested ${frame.method}; the host has no interaction surface yet and declined` })
+      this.answerZCodeServerRequest(frame.method, frame.id, frame.params)
       return
     }
     this.onNotification(frame.method, frame.params)

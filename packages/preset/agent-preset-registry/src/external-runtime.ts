@@ -7,6 +7,7 @@
  *
  *   · Pi     — `pi --mode rpc --no-session` (github.com/earendil-works/pi)
  *   · ZCode  — `zcode app-server --stdio`    (github.com/zai-org/ZCode)
+ *   · Codex  — `codex app-server --stdio`    (github.com/openai/codex)
  *
  * Because both speak the same shape — one JSON object per line, requests
  * correlated by id, streaming events as notifications, capability probing
@@ -25,7 +26,7 @@
 import { spawnSync } from 'node:child_process'
 
 /** The upstreams CetusPrism can drive as an external runtime. */
-export type ExternalRuntimeId = 'pi' | 'zcode'
+export type ExternalRuntimeId = 'pi' | 'zcode' | 'codex'
 
 /** How an upstream is reached and what it speaks. */
 export interface ExternalRuntimeUpstream {
@@ -79,6 +80,16 @@ export const EXTERNAL_RUNTIME_UPSTREAMS: Readonly<Record<ExternalRuntimeId, Exte
     framing: 'ndjson',
     docs: 'https://github.com/zai-org/ZCode/blob/main/apps/zcode-cli/docs/design/v2/zcode-protocol-agent-server.md',
     minVersion: '0.1.0',
+  },
+  codex: {
+    id: 'codex',
+    name: 'Codex',
+    repo: 'https://github.com/openai/codex',
+    command: 'codex',
+    args: ['app-server', '--stdio'],
+    framing: 'jsonl',
+    docs: 'https://github.com/openai/codex/blob/main/docs/app-server.md',
+    minVersion: '0.153.0',
   },
 }
 

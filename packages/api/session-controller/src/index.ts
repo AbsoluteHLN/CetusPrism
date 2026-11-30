@@ -23,7 +23,10 @@ import { SessionControlController } from './control.ts'
 import { SessionHistoryController } from './history.ts'
 import { SessionFileReferences } from './file-references.ts'
 import { ApiSessionList } from './list.ts'
-import { buildModelCatalog, hasProviderApiKey } from './catalog.ts'
+import { credentialKey } from '@deepseek-ai/dsh-credentials'
+import { buildModelCatalog } from './catalog.ts'
+
+const ACCOUNT_GRANT_KEY = credentialKey('deepseek-account-platform', 'default')
 import { ModelCatalogCache } from './model-catalog-cache.ts'
 import { installModelSelectionProjection } from './model-selection-projection.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
@@ -107,6 +110,7 @@ export class SessionController extends TypertRemoteService {
     'agentDefaultModel',
     'agents',
     'attachments',
+    'credentials',
     'fileUploads',
     'fs',
     'llm',
@@ -165,6 +169,34 @@ export class SessionController extends TypertRemoteService {
     // same-origin connection slots.
     this.catalog = new ModelCatalogCache(ctx)
     ctx.on('llm/adapters-updated', () => { this.catalog.invalidate() })
+    const resumeAccountDefault = (): void => {
+      void this.initializeDefaultModel().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        ctx.logger.info(`[deepseek-account] default model initialization failed: ${message}`)
+      })
+    }
+    ctx.on('credentials/record-updated', (key) => {
+      if (key !== ACCOUNT_GRANT_KEY) return
+      this.catalog.invalidate()
+      resumeAccountDefault()
+    })
+    ctx.effect(() => {
+      void (async () => {
+        try {
+          const record = await ctx.credentials.readRecord(ACCOUNT_GRANT_KEY)
+          if (record === undefined) return
+          resumeAccountDefault()
+        } catch (error: unknown) {
+          // A deployment without the credentials seam, or a seam that carries
+          // no record operations, has no stored account grant to resume. The
+          // default model stays as it is; the account route initializes on its
+          // own when a login lands.
+          const message = error instanceof Error ? error.message : String(error)
+          ctx.logger.info(`[deepseek-account] account grant could not be read: ${message}`)
+        }
+      })()
+      return () => {}
+    }, 'session-controller: account default on resume')
     this.fileApplications = internals.fileApplications ?? nativeFileApplications
     this.openFileApplication = internals.openFileApplication ?? openNativeFileApplication
     this.openPath = internals.openPath ?? openNativeAssociatedPath
@@ -301,13 +333,13 @@ export class SessionController extends TypertRemoteService {
   }
 
   /**
-   * Select the first available account model after login when no provider API key is configured.
-   * @returns after saving the first available model or retaining the existing default.
+   * Select the first available account model after login or when stored credentials resume.
+   * CetusPrism prefers the account route even when other providers have configured API keys.
+   * @returns after saving the first available account model.
    */
   @Remote
   async initializeDefaultModel(): Promise<void> {
     const provider = 'deepseek-account'
-    if (await hasProviderApiKey(this.ctx)) return
     const catalog = await buildModelCatalog(this.ctx)
     const model = catalog.groups.find(group => group.id === provider)?.models[0]
     if (model === undefined) throw new RemoteError('session/provider-models-unavailable',

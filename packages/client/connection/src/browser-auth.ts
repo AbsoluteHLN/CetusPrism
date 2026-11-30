@@ -84,10 +84,21 @@ function canonicalSecret(value: unknown): Buffer | undefined {
   return decoded
 }
 
+/**
+ * Accept the stored-secret version whether the credential file wrote a JSON
+ * number or a YAML scalar that parses as a string.
+ * @param value - payload `version` from the credential store.
+ * @returns whether the value names the current stored-secret layout.
+ */
+function storedSecretVersion(value: unknown): value is typeof STORED_SECRET_VERSION {
+  if (value === STORED_SECRET_VERSION) return true
+  return typeof value === 'string' && Number(value) === STORED_SECRET_VERSION
+}
+
 function storedSecret(record: CredentialRecord | undefined): Buffer | undefined {
   if (record === undefined) return undefined
   if (record.kind !== 'grant' || !isRecord(record.payload)
-    || record.payload.version !== STORED_SECRET_VERSION) {
+    || !storedSecretVersion(record.payload.version)) {
     throw new Error('client-connection: browser-session credential record has an unsupported format')
   }
   const secret = canonicalSecret(record.payload.secret)

@@ -119,7 +119,7 @@ function spawnRuntime(options: RuntimeTransportOptions): ChildProcess {
  * @param token - one command or argument.
  * @returns the token as cmd.exe must read it.
  */
-function quoteForCmd(token: string): string {
+export function quoteForCmd(token: string): string {
   if (token.length > 0 && !/[\s"&|<>^()]/.test(token)) return token
   return `"${token.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1')}"`
 }

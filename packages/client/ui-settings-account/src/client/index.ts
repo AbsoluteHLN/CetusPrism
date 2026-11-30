@@ -109,27 +109,35 @@ export function apply(ctx: Context): void {
     name: 'account', open: signal => ctx.remote.account.watch(signal), ended: () => new Error('account stream ended'),
   })
   let disposed = false
+  let accountDefaultModelInitialized = false
   ctx.effect(() => () => { disposed = true; return stream.dispose() }, 'account: state stream')
   void (async () => {
     for await (const frame of stream) {
       revision++
       refreshing = undefined
-      const initialize = frame.value.status === 'credential-stored' && frame.value.attempt?.phase === 'succeeded'
+      if (frame.value.status === 'signed-out') accountDefaultModelInitialized = false
+      const freshLogin = frame.value.status === 'credential-stored' && frame.value.attempt?.phase === 'succeeded'
         && snapshot.view?.attempt?.phase !== 'succeeded'
+      const resumeStored = frame.value.status === 'credential-stored' && frame.value.attempt === null
+        && snapshot.view?.status !== 'credential-stored'
+      const initialize = !accountDefaultModelInitialized && (freshLogin || resumeStored)
       const { notice, ...previous } = snapshot
       publish({ ...previous, view: frame.value, details: undefined, failed: false,
         ...(frame.value.status === 'credential-stored' && notice ? { notice } : {}) })
       frame.accept()
       if (frame.value.status === 'credential-stored') notices.begin()
       else notices.end()
-      if (initialize) void (async () => {
-        try {
-          const initialized = await ctx.remote.session.initializeDefaultModel()
-          if (!initialized.ok) console.info('[deepseek-account] default model initialization failed', { reason: 'refused' })
-        } catch (_error) {
-          console.info('[deepseek-account] default model initialization failed', { reason: 'disconnected' })
-        }
-      })()
+      if (initialize) {
+        accountDefaultModelInitialized = true
+        void (async () => {
+          try {
+            const initialized = await ctx.remote.session.initializeDefaultModel()
+            if (!initialized.ok) console.info('[deepseek-account] default model initialization failed', { reason: 'refused' })
+          } catch (_error) {
+            console.info('[deepseek-account] default model initialization failed', { reason: 'disconnected' })
+          }
+        })()
+      }
       void refresh()
     }
   })().catch(() => { if (!disposed) publish({ ...snapshot, failed: true }) })

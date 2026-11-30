@@ -3,6 +3,55 @@
 所有显著变更记录于此。格式参考 Keep a Changelog；版本号遵循 SemVer。
 本文件自 1.7.3 起建立——此前的版本历史以 git tag 与提交记录为准。
 
+## [Unreleased]
+
+### 前端打磨与前后端链路对接（KyperWorkflow 规格 v1.0）
+
+- **宿主导入断链已修（前后端对接的真因）**：注册表的 codex 外部运行时适配器此前静态深引上游包的 TypeScript 源码路径，构建产物在运行时把 `.ts` 当模块加载，Node 报 "TypeScript parameter property is not supported in strip-only mode"，`session-controller` 与 `agent-preset-registry` 随之导入失败，宿主有 9 个插件条目未激活。现在适配器在 `start()` 时按需加载上游协议包，并用本地显式接口加运行时守卫校验模块形状；上游包只在公开入口再导出三个符号。`build:lib` 恢复退出码 0，宿主启动不再有未激活条目。
+- **跨包深引不再进生产代码**：生产代码一律消费包公开入口，深引 `@deepseek-ai/*/src/*` 只保留在测试里；本次的引用环（registry → subagent-codex → subagent → registry）由此消失。
+- **旧引擎装饰不再泄漏到 v4 表面**：页面同载 v3.5 与 v4 两层引擎，v3.5 仍给每个 surface 画角标刻度、给每个 control 画底部霓虹线；v4 的解剖没有这两样。应用集成层现在复位这些伪元素（对 portal 到 body 的设置面板同样生效），外观画廊的控件不再带霓虹渐变线。
+- **侧边栏行操作键盘可达**：会话行与项目行的尾部操作此前是 `display: none`，键盘用户无法聚焦、重命名/置顶/归档入口触屏也不可达。现在它们留在渲染树内（透明且不接收指针），悬停、键盘聚焦或展开菜单时显形，触屏设备常驻显示。
+- **输入框遵守引擎字段契约**：`Input` 外框此前同时声明 `height: 32px` 与 `min-height: var(--hln-ui-field-height)`，两条高度声明互相覆盖；现在只留字段令牌这一重度量。
+- **用量表窄视口不裁切**：用量表的数字列此前用固定 px 栅格并把容器设为 `overflow: hidden`，窄视口下最后一列被直接裁掉；现在表格可横向滚动。
+- **新增真实浏览器回归用例**：`apps/web/tests/frontend-polish.e2e.ts` 在真实 Chromium 里断言引擎装饰层、侧边栏行操作的键盘可达性与字段高度契约。
+- **composer 渐变带恢复计算值契约**：渐变带此前用 `background` 简写表达，把 `background-repeat` 重置成 `repeat`，且 `color-mix()` 的计算值是 `color(srgb …)`，亮度守卫读不到渐变停靠点；现在改回长写形式，渐变只画一次且停靠点仍是可读的 rgba 值，cetus-motion 与 ide-layout 两条 e2e 恢复通过。
+- **默认模型链路的两处回归已修**：账号登录后选中的默认模型此前仍会读取其他 provider 的密钥（实现与用例不一致），且在没有凭据缝的上下文里读取账号 grant 会抛出 21 个未处理异常；现在用例断言「账号路由不再读取其他 provider 的密钥」，恢复账号默认的副作用改为安静降级并记日志。
+- **默认模型保存不再泄漏调用方的后续修改**：`saveSelection` 此前跨过一次 await 才读取选择对象，调用方在 await 期间改写对象时，落库值会跟着变；现在在调用时快照选择值。
+- **远端 mock 与注册表用例跟上在途改动**：远端默认响应表登记了新的 `session/initializeDefaultModel` 端点，注册表的执行后端清单断言覆盖 DSH、Pi、ZCode 与 Codex 四个后端。
+- **规格升到 v1.1**：`dev-docs/2026-11-30-frontend-polish-spec.zh.md` 记录 12 个原子任务、排他写入范围、KyperWorkflow 规划器给出的 4 波次/6 批次与关键路径，以及本轮修掉的 5 处真实回归与未验证项。
+- **规格与证据**：[dev-docs/2026-11-30-frontend-polish-spec.zh.md](dev-docs/2026-11-30-frontend-polish-spec.zh.md) 记录了任务图、排他写入范围、波次与未验证项（codex/pi/zcode 真机协议握手因本机无可执行文件标 not_run）。
+## [2.0.3-prelease-2026-11-26-D] - 2026-11-26
+
+### 修复
+
+- **Host 启动失败**：`session-controller` 在构造函数中读取 `ctx.credentials` 却未在 `static inject` 声明 `credentials`，Cordis 报 `cannot get property "credentials" without inject`；已按 seam 规范补全依赖。
+
+## [2.0.3-prelease-2026-11-26-C] - 2026-11-26
+
+### 账号默认模型真正生效
+
+- **默认写入内存**：`agent-default-model` 的 `saveSelection()` 经 Loader `entry.update` 立即更新 `currentSelection()`，不再因缺少 config editor 而静默不落默认。
+- **Host 冷恢复**：`session-controller` 在启动时若磁盘已有 `deepseek-account-platform/default` grant，自动调用 `initializeDefaultModel()`；grant 提交时刷新 catalog 并再次初始化。
+
+## [2.0.3-prelease-2026-11-26-B] - 2026-11-26
+
+### 登录/启动默认走 DeepSeek 账号模型
+
+- **有 API Key 也切账号**：`initializeDefaultModel()` 不再因其他 provider 已配置 API key 而跳过；只要账号目录有模型，就将第一个 `deepseek-account` 路由写入部署默认。
+- **冷启动补调**：桌面端在 `account/watch` 首次出现已保存的 `credential-stored`（`attempt: null`）时同样调用 `initializeDefaultModel()`，打开应用即可用上账号模型，而不必重新走一遍登录成功态。
+
+## [2.0.3-prelease-2026-11-26-A] - 2026-11-26
+
+版本线说明：产品版本 `2.0.2` → `2.0.3`；workspace 包版本 `0.2.1-alpha.1` 保持不变（`docs/UPSTREAM.alignment.json` 的 `productVersion` 同步为 `2.0.3-prelease-2026-11-26-A`）。本版以 **链路兼容性固化 + 审查文档** 为主，相对上游 `dsh-v0.2.3-alpha.2` 仍为 selective backport，无整树合并。
+
+### 链路兼容性（相对 2.0.2 与 upstream 0.2.3）
+
+- **凭证 YAML `version: "1"`**：2.0.2 已 backport 的 `storedSecretVersion`、`normalizeGrantPayload`、账号 grant 预处理在 2.0.3 中登记为 fifth-fetch 必带能力；上游 worktree 仍将 browser-session 限为数字 `version`（包名 `host-authentication-token`），**不可**用上游标签替代本产物。
+- **平台账号 HTTP 信封**：Cetus 保留 plain `{code,data}` 与 DSH `{biz_code,biz_data}` 双读；upstream `dsh-v0.2.3-alpha.2` 的 `packages/account/deepseek-account` 仅认业务信封——合并时禁止整包覆盖 `deepseek-account-platform`。
+- **账号模型链路**：无代码行为变更；排障与默认模型策略见 [dev-docs/2026-11-26-deepseek-account-model-chain.zh.md](dev-docs/2026-11-26-deepseek-account-model-chain.zh.md)。
+- **审查总表**：八条 Host/客户端链路、布局分叉、回归命令与发布验收见 [dev-docs/2026-11-26-v2.0.3-chain-compatibility.zh.md](dev-docs/2026-11-26-v2.0.3-chain-compatibility.zh.md)。
+- **聚焦单测（本地已跑）**：`dsh-client-connection` browser-auth（7）、`dsh-credentials-local` grant version（1）、`dsh-deepseek-account-platform` account-envelope（5）、`ui-settings-account` initialization（4）。
+
 ## [2.0.2-prelease-2026-11-22-A] - 2026-11-22
 
 版本线说明：产品版本 `1.8.1` → `2.0.2`；workspace 包版本 `0.2.1-alpha.1` 保持不变
@@ -33,6 +82,11 @@
 - **合成器淡出带改用应用自己的表面色**：淡出带此前直接读 dist 的 `--hln-ui-bg-0`，现在读 `--dsw-alias-bg-base`——它在 body 上解析，主题当下有效——白带消失，浅色主题下也不会翻白。
 - **旧主题真的能切换**：主题目录里 v3.5 的六个平面（veridian-stream、synapse-violet、cobalt-manifold、titanium-oxide、alabaster-studio、bauhaus-compiler）此前点选后只落库不落 DOM（shim 的白名单不含它们，界面毫无变化），现在目录里 16 个主题都会真正写入 `<html>`、`<body>` 与 `#root`。
 - **排版落成回归用例**：新增 `apps/web/tests/ide-layout.e2e.ts`，在真实浏览器里量三栏铺排、两条缝隙的位置、行号与代码逐行对齐、状态栏归属，以及面包屑不被压扁、窄窗折叠、合成器淡出带不偏色。
+
+### 后端启动与凭证兼容性
+
+- **YAML 字符串版本不再拖垮宿主**：`.credentials.yaml` 里 grant 的 `version: "1"`（引号标量）在加载时规范为数字 `1`；`client-connection/browser-session` 与 DeepSeek 账号 grant 在激活时同时接受两种写法。此前 connection 插件会直接失败，整条后端（含官方 API Key / 账号路由）起不来。
+- **账号模型链路说明**：登录后「DeepSeek 账号」模型是否出现在目录、与 API Key 默认路由的关系、以及分层排障步骤见 [dev-docs/2026-11-26-deepseek-account-model-chain.zh.md](dev-docs/2026-11-26-deepseek-account-model-chain.zh.md)。
 
 ### 账号登录修复
 

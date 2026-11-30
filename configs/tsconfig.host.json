@@ -14,6 +14,7 @@
     "../apps/web/tests/cetus-motion.e2e.ts",
     "../apps/web/tests/cetus-settings-navigation.e2e.ts",
     "../apps/web/tests/cetus-v4-contract.e2e.ts",
+    "../apps/web/tests/frontend-polish.e2e.ts",
     "../apps/web/product-isolation.ts",
     "../apps/web/tests/connection-recovery.e2e.ts",
     "../apps/web/tests/server-restart.e2e.ts",

@@ -97,6 +97,7 @@
 
 /* Compact one-line Workspace row after removing the session-count subtitle. */
 .projectRow {
+  position: relative;
   height: 34px;
   align-items: center;
   box-sizing: border-box;
@@ -108,6 +109,7 @@
 
 /* Session cell (figma): pad 8, a 16px status slot, then a 4px title gap. */
 .sessionRow {
+  position: relative;
   height: 32px;
   gap: 0;
 }
@@ -272,19 +274,48 @@
 /* Trailing action buttons surface on hover only (figma 27:4668 / 27:4656):
    bare 16px glyphs, tertiary grey; the figma gap 12 reads too airy beside
    the 16px glyphs, so the buttons sit at 10. */
+/* The trailing actions stay in the render tree: `display: none` takes them
+   out of the focus order, and a keyboard user could never reach them. They
+   stay transparent and inert until the row is hovered, focused from the
+   keyboard, or opened; a touch device keeps them visible. */
 .rowActions {
   flex: none;
-  display: none;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms var(--ds-ease-in-out);
+}
+
+/* The sidebar rows overlay the actions on the trailing cell, so the row keeps
+   its resting width and the timestamp stays where the user expects it. */
+.sessionRow .rowActions,
+.projectRow .rowActions {
+  position: absolute;
+  inset-inline-end: 8px;
+  top: 50%;
+  translate: 0 -50%;
 }
 
 .projectRow:hover .rowActions,
 .sessionRow:hover .rowActions,
 .searchResultRow:hover .rowActions,
 .projectRow.menuOpen .rowActions,
-.sessionRow.menuOpen .rowActions {
-  display: inline-flex;
+.sessionRow.menuOpen .rowActions,
+.projectRow:focus-within .rowActions,
+.sessionRow:focus-within .rowActions,
+.searchResultRow:focus-within .rowActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A touch device has no hover: the trailing actions stay where they are. */
+@media (hover: none) {
+  .rowActions {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 /* The search heading has no trailing time cell, so the unarchive action
@@ -294,14 +325,16 @@
 }
 
 .sessionRow:hover .time,
-.sessionRow.menuOpen .time {
+.sessionRow.menuOpen .time,
+.sessionRow:focus-within .time {
   display: none;
 }
 
 /* Hover swaps the trailing cell to the action buttons, which already carry
    the pin/archive glyphs — hide the static markers so they do not double. */
 .sessionRow:hover .pinIndicator,
-.sessionRow.menuOpen .pinIndicator {
+.sessionRow.menuOpen .pinIndicator,
+.sessionRow:focus-within .pinIndicator {
   display: none;
 }
 

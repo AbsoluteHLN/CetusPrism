@@ -13,7 +13,7 @@ import type {
 } from './types.ts'
 
 /** Stable backend identities persisted by CetusPrism. */
-export type BuiltinAgentBackendId = 'dsh' | 'pi' | 'zcode'
+export type BuiltinAgentBackendId = 'dsh' | 'pi' | 'zcode' | 'codex'
 
 /** The external runtimes: Pi and ZCode are ONE mode with two upstreams. */
 export type { ExternalRuntimeId, ExternalRuntimeLocatorOptions }
@@ -56,7 +56,7 @@ export interface BuiltinAgentBackendProbe {
  */
 export interface BuiltinAgentBackendProvider {
   /** Which backend this adapter implements. */
-  readonly id: 'pi' | 'zcode'
+  readonly id: 'pi' | 'zcode' | 'codex'
   /**
    * Describe the installed runtime.
    * @returns the version, its source and whether CetusPrism can speak to it.
@@ -134,9 +134,14 @@ const PROBE_CACHE_MS = 30_000
  * @returns the three independent backends in composer order.
  */
 export function builtinAgentBackendCatalog(
-  probes: Partial<Record<'pi' | 'zcode', BuiltinAgentBackendProbe>> = {},
+  probes: Partial<Record<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProbe>> = {},
 ): readonly AgentBackendRow[] {
-  return [DSH_BACKEND, externalBackend('pi', 'Pi', probes.pi), externalBackend('zcode', 'ZCode', probes.zcode)]
+  return [
+    DSH_BACKEND,
+    externalBackend('pi', 'Pi', probes.pi),
+    externalBackend('zcode', 'ZCode', probes.zcode),
+    externalBackend('codex', 'Codex', probes.codex),
+  ]
 }
 
 /**
@@ -165,8 +170,8 @@ export function resolveBuiltinAgentBackend(
  */
 export function parseBuiltinAgentBackend(value: unknown): BuiltinAgentBackendId {
   if (value === undefined) return 'dsh'
-  if (value === 'dsh' || value === 'pi' || value === 'zcode') return value
-  throw new BuiltinAgentBackendSelectionError(`agent backend must be dsh, pi, or zcode; received ${String(value)}`)
+  if (value === 'dsh' || value === 'pi' || value === 'zcode' || value === 'codex') return value
+  throw new BuiltinAgentBackendSelectionError(`agent backend must be dsh, pi, zcode, or codex; received ${String(value)}`)
 }
 
 /**
@@ -179,9 +184,9 @@ export function parseBuiltinAgentBackend(value: unknown): BuiltinAgentBackendId 
  * explain why they cannot start instead of hiding the option.
  */
 export class BuiltinAgentBackendRegistry {
-  private readonly providers = new Map<'pi' | 'zcode', BuiltinAgentBackendProvider>()
+  private readonly providers = new Map<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProvider>()
   /** The deployment's own discovery providers, shadowed by an explicit registration. */
-  private readonly fallbacks = new Map<'pi' | 'zcode', BuiltinAgentBackendProvider>()
+  private readonly fallbacks = new Map<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProvider>()
   /** The backend the next created session runs on. */
   private selected: BuiltinAgentBackendId = 'dsh'
 
@@ -224,7 +229,7 @@ export class BuiltinAgentBackendRegistry {
    * @returns DSH first, then every external backend and its current state.
    */
   catalog(): readonly AgentBackendRow[] {
-    const probes: Partial<Record<'pi' | 'zcode', BuiltinAgentBackendProbe>> = {}
+    const probes: Partial<Record<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProbe>> = {}
     const providers = new Map(this.fallbacks)
     for (const [id, provider] of this.providers) providers.set(id, provider)
     for (const [id, provider] of providers) {
@@ -294,7 +299,7 @@ export class BuiltinAgentBackendRegistry {
 }
 
 function externalBackend(
-  id: 'pi' | 'zcode',
+  id: 'pi' | 'zcode' | 'codex',
   name: string,
   probe: BuiltinAgentBackendProbe | undefined,
 ): AgentBackendRow {

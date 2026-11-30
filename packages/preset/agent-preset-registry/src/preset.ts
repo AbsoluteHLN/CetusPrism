@@ -31,5 +31,10 @@ export interface Config {
      * deployment's own PATH lookup applies when this is omitted.
      */
     zcode?: string
+    /**
+     * Absolute path or command name of the Codex runtime executable; the
+     * deployment's own PATH lookup applies when this is omitted.
+     */
+    codex?: string
   } | undefined>
 }

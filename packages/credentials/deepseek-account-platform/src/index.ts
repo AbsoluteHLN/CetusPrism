@@ -16,7 +16,12 @@ import { AccountUnauthorizedError, PlatformAuthError, platformHeaders, platformO
 
 const KEY = credentialKey('deepseek-account-platform', 'default')
 const DEVICE = credentialKey('deepseek-account-platform', 'device')
-const grant = z.object({ version: z.literal(1), token: z.string().min(1), issuer: z.url() })
+const grantVersion = z.preprocess(
+  value => (typeof value === 'string' && Number(value) === 1 && String(Number(value)) === value.trim()
+    ? 1 : value),
+  z.literal(1),
+)
+const grant = z.object({ version: grantVersion, token: z.string().min(1), issuer: z.url() })
 const device = z.object({ id: z.uuid() })
 
 /** Deployment-specific platform and request deadlines. */

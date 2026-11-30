@@ -30,6 +30,13 @@ import {
 export const name = 'subagent-codex'
 export const inject = ['subagents', 'subprocess']
 
+// The app-server wire and its argv are part of this package's own contract:
+// the external-runtime adapter in the preset registry drives the same
+// protocol. They are re-exported here so consumers import the package's
+// public entry instead of a deep source path, which no built artifact ships.
+export { CodexAppServerWire } from './wire.ts'
+export { codexAppServerArgv, DEFAULT_CODEX_PERMISSION_MODE } from './run.ts'
+
 const DEFAULT_PROVIDER_NAME = 'codex'
 
 /** Deployment-owned model, permission, environment, and process-release settings. */

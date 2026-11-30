@@ -6,7 +6,6 @@
    engine's root in dialogs — so the border-box rule the engine states
    inside its root would not reach it. */
   box-sizing: border-box;
-  height: 32px;
   padding: 0 8px;
   border: 0.5px solid var(--dsw-alias-border-l4);
   border-radius: var(--dsw-radius-md);

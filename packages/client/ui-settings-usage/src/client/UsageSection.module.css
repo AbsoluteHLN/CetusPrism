@@ -60,13 +60,16 @@
   flex-direction: column;
   border-radius: 12px;
   background: var(--dsw-alias-bg-skeleton);
-  overflow: hidden;
+  /* The numeric columns keep their measure; a narrow panel scrolls them
+     sideways instead of clipping the last column away. */
+  overflow-x: auto;
 }
 
 .head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 72px 72px 72px 64px 84px;
   gap: 12px;
+  min-width: 460px;
   padding: 8px 14px;
   font-size: 11px;
   line-height: 16px;
@@ -78,6 +81,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 72px 72px 72px 64px 84px;
   gap: 14px;
+  min-width: 460px;
   padding: 9px 14px;
   font-size: 13px;
   line-height: 20px;

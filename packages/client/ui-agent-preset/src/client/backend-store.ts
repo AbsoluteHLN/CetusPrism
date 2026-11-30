@@ -20,7 +20,7 @@ import type { AgentBackendCatalog } from '@deepseek-ai/dsh-agent-preset-registry
 /** One execution backend as the composer renders it. */
 export interface AgentBackendOption {
   /** Stable backend identity. */
-  readonly id: 'dsh' | 'pi' | 'zcode'
+  readonly id: 'dsh' | 'pi' | 'zcode' | 'codex'
   /** Display name of the backend. */
   readonly name: string
   /** The executable this backend probes; absent for the native backend. */
@@ -86,7 +86,7 @@ export async function readBackendCatalog(ctx: ClientContext): Promise<
  */
 export function backendOptions(
   backends: readonly {
-    id: 'dsh' | 'pi' | 'zcode'
+    id: 'dsh' | 'pi' | 'zcode' | 'codex'
     name: string
     command?: string
     configured?: boolean

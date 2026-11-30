@@ -73,20 +73,49 @@ export class AgentDefaultModelConfig extends Service {
   }
 
   /**
-   * Save the complete default model selection. A deployment without a configuration
-   * editor keeps its composition entry. Saves commit in submission order; a failed
-   * save rejects its caller without blocking later saves.
+   * Apply a selection to the live plugin config so `currentSelection()` changes
+   * before any profile persistence runs.
    * @param next - resolved selection accepted by an entry point.
-   * @returns fulfillment after the optional profile write settles.
+   * @returns after the Loader entry settles, when a bound entry exists.
+   */
+  private async applyLiveSelection(next: ModelSelection): Promise<void> {
+    const entry = this.ownerContext.fiber.entry
+    const fiber = entry?.fiber
+    if (entry === undefined || fiber === undefined) return
+    const current = structuredClone((entry.options.config ?? {}) as Record<string, unknown>)
+    const config = {
+      provider: next.provider,
+      model: next.model,
+      reasoningEffort: next.reasoningEffort === undefined ? undefined : String(next.reasoningEffort),
+    }
+    await entry.update({ config: { ...current, ...config } })
+    await fiber.await()
+  }
+
+  /**
+   * Save the complete default model selection. The live Config references update
+   * immediately; profile persistence is optional when a configuration editor is
+   * mounted. Saves commit in submission order; a failed write rejects its caller
+   * without blocking later saves.
+   * @param next - resolved selection accepted by an entry point.
+   * @returns fulfillment after the live entry and optional profile write settle.
    */
   async saveSelection(next: ModelSelection): Promise<void> {
+    // The selection is snapshotted here, at call time: the live update awaits
+    // before it writes, and a caller that mutates its own object in the
+    // meantime must not change what this save persists.
+    const snapshot: ModelSelection = {
+      provider: next.provider, model: next.model,
+      ...next.reasoningEffort === undefined ? {} : { reasoningEffort: next.reasoningEffort },
+    }
+    await this.applyLiveSelection(snapshot)
     const entry = this.ownerContext.fiber.entry
     if (entry === undefined) return
     const editor = this.ctx.get('configEditor')
     if (editor === undefined) return
     const config = {
-      provider: next.provider, model: next.model,
-      ...next.reasoningEffort === undefined ? {} : { reasoningEffort: String(next.reasoningEffort) },
+      provider: snapshot.provider, model: snapshot.model,
+      ...snapshot.reasoningEffort === undefined ? {} : { reasoningEffort: String(snapshot.reasoningEffort) },
     }
     const saved = this.saves.then(() => editor.edit(entry, () => config))
     this.saves = saved.catch(() => {})

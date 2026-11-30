@@ -22,6 +22,21 @@ html {
   color-scheme: dark;
 }
 
+/* The v3.5 layer still paints its corner fiducial ticks on every surface
+   and its neon underline on every control. One page loads both engines, and
+   the v4 anatomy has neither: the older decorations are reset here, in the
+   layer that loads last, so they stop reaching the surfaces the v4 engine
+   paints. The reset is written against the legacy selectors rather than the
+   v4 ones, so it holds for portalled surfaces too — the settings panel is
+   mounted outside the engine root. */
+html body [data-hln-ui-surface]::before,
+html body [data-hln-ui-surface]::after,
+html body [data-hln-ui-control]::before,
+html body [data-hln-ui-control]::after,
+html body [data-hln-ui-root] .icon-button[data-hln-ui-control]::after {
+  content: none;
+}
+
 /* Alias mapping: the single dark base block. Native light themes
    (alabaster-studio, bauhaus-compiler) re-point the same var() references,
    so no second palette block exists. */
@@ -149,8 +164,10 @@ html body {
   --dsw-alias-scrollbar-hover-l2: color-mix(in srgb, var(--hln-ui-accent) 55%, transparent) !important;
 
   /* Specific surfaces the aliases don't cover: the composer input capsule,
-     dropdown selectors, tips, and sidebar nav rows. */
-  --dsw-specific-input-major: color-mix(in srgb, var(--hln-ui-bg-1, #10141a) 92%, transparent) !important;
+     dropdown selectors, tips, and sidebar nav rows. The v4 composer shell is
+     opaque (--hln-ui-bg-1); translucency here let transcript text bleed through
+     the sticky input card. */
+  --dsw-specific-input-major: var(--hln-ui-bg-1, #10141a) !important;
   --dsw-specific-selector: color-mix(in srgb, var(--hln-ui-bg-2, #171c24) 70%, transparent) !important;
   --dsw-specific-tip: color-mix(in srgb, var(--hln-ui-bg-1, #10141a) 85%, transparent) !important;
   --dsw-specific-bubble: color-mix(in srgb, var(--hln-ui-bg-1, #10141a) 88%, transparent) !important;
@@ -742,13 +759,19 @@ html body [role='menu'] [role='menuitemradio'][aria-checked='true'] {
    padding reserves that band in scroll flow so the final message can clear it. */
 html body #root [data-content-phase='active'] > [data-conversation-scroll] > [data-composer-seat] {
   padding-block-start: var(--hln-cetus-composer-fade-size);
-  /* The band fades the transcript into the seat, so it must land on the
-     surface the seat actually sits on: --dsw-alias-bg-base is resolved on
-     the body, where the selected theme's plane is in force. The raw
-     --hln-ui-bg-0 answers with the dist's own default plane inside #root
-     and paints a light band across a dark app. The seat keeps that same
-     surface below the band, as the product's own composer rule does. */
-  background-image: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base));
+  /* The fade stays a fixed band: the gradient is painted once, at the top,
+     over the seat's own base colour. The longhand form is load-bearing — the
+     `background` shorthand would reset background-repeat to `repeat`
+     and would compute both stops as `color(srgb …)`, which hides the band
+     from the luminance guard in the IDE layout e2e. The first stop is the
+     plain transparent keyword: gradients interpolate premultiplied, so it
+     fades out of the base hue rather than out of black, and it keeps an
+     rgba() stop the guard can read. */
+  background-image: linear-gradient(
+    180deg,
+    transparent 0px,
+    var(--dsw-alias-bg-base) var(--hln-cetus-composer-fade-size)
+  );
   background-position: top;
   background-size: 100% var(--hln-cetus-composer-fade-size);
   background-repeat: no-repeat;
@@ -1133,39 +1156,17 @@ html body [role='button']:active:not([aria-disabled='true']) {
   transition: transform var(--hln-ui-duration-fast, 120ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-/* Chat conversation message rise-in transition */
+/* Chat rows: match KalciriteUI v4 hln-v4-rise (10px, standard duration). */
 html body #root [data-conversation-scroll] [class*='userRow'],
 html body #root [data-conversation-scroll] [class*='AssistantNodeView'] {
-  animation: hln-cetus-msg-rise var(--hln-ui-duration-standard, 240ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+  animation: hln-v4-rise var(--hln-ui-duration-standard, 240ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
 }
 
-@keyframes hln-cetus-msg-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Menu, dropdown and popover unfold motion */
-html body [role='menu'],
-html body [role='listbox'] {
-  animation: hln-cetus-menu-in var(--hln-ui-duration-fast, 160ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+/* Menus: match v4 unfold; only surfaces that opt into motion via the engine
+   still run their own data-hln-motion enter — do not animate every listbox. */
+html body #root [role='menu']:not([data-hln-motion-state]) {
+  animation: hln-v4-unfold var(--hln-ui-duration-fast, 180ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
   transform-origin: top center;
-}
-
-@keyframes hln-cetus-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 /* Tab and segmented control transition */

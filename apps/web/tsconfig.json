@@ -26,6 +26,7 @@
     "tests/cetus-motion.e2e.ts",
     "tests/cetus-settings-navigation.e2e.ts",
     "tests/cetus-v4-contract.e2e.ts",
+    "tests/frontend-polish.e2e.ts",
     "tests/layout-bottom.e2e.ts",
     "tests/shortcuts-desktop.e2e.ts",
     "tests/shortcuts-workspace.e2e.ts",

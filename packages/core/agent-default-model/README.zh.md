@@ -54,7 +54,7 @@ const selection = ctx.agentDefaultModel.currentSelection()
 await ctx.agentDefaultModel.saveSelection({ provider, model, reasoningEffort: 'high' })
 ```
 
-没有配置编辑器时，`saveSelection()` 不执行写入。此服务不验证目录成员资格；发起模型请求的消费者负责可用性诊断。
+没有配置编辑器时，`saveSelection()` 仍会更新内存中的 Config 引用，但不写入 profile。此服务不验证目录成员资格；发起模型请求的消费者负责可用性诊断。
 
 -----
 

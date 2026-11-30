@@ -3,7 +3,7 @@
 所有显著变更记录于此。格式参考 Keep a Changelog；版本号遵循 SemVer。
 本文件自 1.7.3 起建立——此前的版本历史以 git tag 与提交记录为准。
 
-## [Unreleased]
+## [2.1.0] - 2026-11-30
 
 ### 前端打磨与前后端链路对接（KyperWorkflow 规格 v1.0）
 

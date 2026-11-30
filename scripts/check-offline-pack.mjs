@@ -41,7 +41,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 
@@ -63,7 +63,11 @@ const distDir = process.env.CETUS_DIST_DIR
 /** @type {string} */
 let defaultWinUnpacked = join(distDir, 'win-unpacked')
 if (process.platform === 'win32') {
-  const { resolveWinUnpackedDir } = await import(join(repoRoot, 'apps', 'electron', 'scripts', 'cetus-win-paths.mjs'))
+  // A Windows absolute path is not a valid ESM specifier; the loader only
+  // accepts a file URL for it.
+  const { resolveWinUnpackedDir } = await import(
+    pathToFileURL(join(repoRoot, 'apps', 'electron', 'scripts', 'cetus-win-paths.mjs')).href,
+  )
   defaultWinUnpacked = resolveWinUnpackedDir()
 }
 

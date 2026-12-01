@@ -408,6 +408,30 @@ describe('Web session model selection', () => {
     await ctx.fiber.dispose()
   })
 
+  it('keeps a listed account model with its effort instead of resetting it', async () => {
+    const { configurationFixture } = await import('../../../settings/settings/tests/configuration-fixture.ts')
+    const { ReasoningEffortId } = await import('@deepseek-ai/dsh-llm')
+    const configured = await configurationFixture({ hmr: false })
+    const { ctx } = await harness(undefined, configured.ctx)
+    ctx.effect(() => ctx.llm.registerAdapter(['deepseek-account'], new CatalogAdapter('Account', [
+      { provider: 'deepseek-account', id: 'first-model', name: 'First' },
+      { provider: 'deepseek-account', id: 'second-model', name: 'Second' },
+    ], REASONING)))
+    ctx.provide('credentials', { describe: vi.fn() } as never)
+    ctx.effect(() => ctx.llm.registerConfigurableProviders([
+      { provider: 'deepseek-account', displayName: 'Account', settingsNs: 'account', settingsPath: [] },
+    ]))
+    const saved = { provider: 'deepseek-account', model: 'second-model', reasoningEffort: ReasoningEffortId('max') }
+    await ctx.agentDefaultModel.saveSelection(saved)
+    const controller = createSessionTestController(ctx, {
+      defaultModelSelection: () => ctx.agentDefaultModel.currentSelection(), cwd: '/tmp',
+    })
+    await controller.initializeDefaultModel()
+    // The account model the user picked stays, with its own effort.
+    expect(ctx.agentDefaultModel.currentSelection()).toEqual(saved)
+    await ctx.fiber.dispose()
+  })
+
   it('groups successful providers and leaves an unlisted current selection out of the catalog', async () => {
     const { ctx, sessionId } = await harness({
       provider: 'deepseek-official',

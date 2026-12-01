@@ -335,15 +335,20 @@ export class SessionController extends TypertRemoteService {
   /**
    * Select the first available account model after login or when stored credentials resume.
    * CetusPrism prefers the account route even when other providers have configured API keys.
+   * A saved default that already names a listed account model is kept with its own
+   * effort, so a later login does not undo the account model the user picked.
    * @returns after saving the first available account model.
    */
   @Remote
   async initializeDefaultModel(): Promise<void> {
     const provider = 'deepseek-account'
     const catalog = await buildModelCatalog(this.ctx)
-    const model = catalog.groups.find(group => group.id === provider)?.models[0]
+    const models = catalog.groups.find(group => group.id === provider)?.models ?? []
+    const model = models[0]
     if (model === undefined) throw new RemoteError('session/provider-models-unavailable',
       `provider "${provider}" has no available models`, { provider })
+    const saved = this.ctx.agentDefaultModel.currentSelection()
+    if (saved.provider === provider && models.some(listed => listed.id === saved.model)) return
     const selection = { provider, model: model.id,
       ...model.reasoning?.defaultEffort === undefined ? {} : { reasoningEffort: ReasoningEffortId(model.reasoning.defaultEffort) },
     }

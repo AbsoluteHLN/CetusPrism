@@ -155,6 +155,110 @@
           ]
         }
       }
+    },
+    "sixthFetch": {
+      "fetchedOn": "2026-11-30",
+      "latestTag": "dsh-v0.2.3-alpha.3",
+      "latestTagCommit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+      "latestCommit": "841f76d3c51966375ebed9b25512ebce4ac02079",
+      "tagDate": "2026-11-28",
+      "reviewWorktree": "E:/dependency-cache/cetusprism/upstream-dsh-0.2.3-alpha.3",
+      "reproductionWorktree": "E:/dependency-cache/cetusprism/fork-review-base",
+      "remoteName": "official",
+      "remoteRefspecNote": "remote.official.fetch maps refs/heads/* to refs/remotes/upstream/*, so the live upstream tip is refs/remotes/upstream/master and the official/master remote-tracking ref is stale.",
+      "deltaSinceFifthFetch": {
+        "from": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+        "to": "841f76d3c51966375ebed9b25512ebce4ac02079",
+        "commits": 1150,
+        "filesChanged": 6033,
+        "meaning": "Tag-topology delta since the fifth fetch tip, not a local merge scope. Histories still share no merge base; integration stays selective backport under the same selectionRule.",
+        "reviewStatus": "reviewed-sixth-round-five-backports"
+      },
+      "selection": {
+        "nonMergeCommits": 934,
+        "excludedByPathRule": 824,
+        "pathExisting": 104,
+        "applyCheckClean": 5,
+        "appliedWholeCommit": 2,
+        "appliedByHand": 2,
+        "deferred": 1,
+        "reason": "A commit is eligible only when every path it touches exists in the fork and its patch passes git apply --check against the fork tree; upstream-only paths and fork-divergent patches stay out."
+      },
+      "localBackportsThisRound": [
+        {
+          "commit": "308ecaf1c2476fe1f779a75852cc5059abeb35ce",
+          "title": "fix(ui-plugin-manager): keep a switch busy until the re-read shows its new state",
+          "mode": "whole-commit",
+          "paths": [
+            "packages/client/ui-plugin-manager/src/client/manager-store.ts",
+            "packages/client/ui-plugin-manager/tests/manager-store.client.spec.ts"
+          ],
+          "reason": "插件开关在重新读取到新状态之前保持 busy，避免安装或卸载尚未落定时用户重复点击。"
+        },
+        {
+          "commit": "c8f38d5b5ee362473f963cacdc84ae73743de34e",
+          "title": "fix(cli): exit naturally after printing the version",
+          "mode": "whole-commit",
+          "paths": [
+            "apps/cli/src/args.ts",
+            "apps/cli/src/bin.ts",
+            "apps/cli/tests/args.spec.ts"
+          ],
+          "reason": "--version 不再走 process.exit，改成解析出 version 模式后自然返回。"
+        },
+        {
+          "commit": "181e7bdf1bec112e6fb7a9a2d3b097d1e5f4e23e",
+          "title": "fix(session-controller): keep the selected account model when signing in again",
+          "mode": "manual-partial",
+          "paths": [
+            "packages/api/session-controller/src/index.ts",
+            "packages/api/session-controller/tests/session-models.host.spec.ts"
+          ],
+          "reason": "只移植「已保存且仍在列的账号模型不被重置、effort 一并保留」这一条；fork 已删除上游的 hasProviderApiKey 早退，账号路由优先于其他 provider 的 API Key 是 fork 既定决策。",
+          "notApplicable": "上游同批的 session-controller README 文案、README.i18n.yaml 与 packages/extensions/cordis-host-runner/src/api-catalog.ts 在 fork 中分别不存在或语义不同（fork 无该包、无该文件，且账号优先语义不同）。"
+        },
+        {
+          "commit": "fe394cc0b4eb2fa0cdfc53be090038aa47df45ac",
+          "title": "fix(ui-conversation): keep composer resize handling out of ResizeObserver loops",
+          "mode": "manual-partial",
+          "paths": [
+            "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+            "packages/client/ui-conversation/tests/control-row-layout.client.spec.ts"
+          ],
+          "reason": "尺寸测量延到 requestAnimationFrame 并在 dispose 时取消调度，避免在 ResizeObserver 回调里同步改布局形成回环。",
+          "notApplicable": "上游同一提交对 ConversationSession.tsx 的改动（用 startTransition 包裹视图页签折叠）在 fork 是另一套实现，fork 没有视图页签折叠。"
+        }
+      ],
+      "evaluatedAndNotApplied": [
+        {
+          "commit": "5b24bd5258c348af71090f8981ddc31ebcb2d702",
+          "title": "fix(typert): compare merged symbols when resolving package exports",
+          "reason": "补丁本身干净可应用且上游新增用例在本 fork 通过，但本轮推迟落地：fork 自己的 cordis-catalog 投影对 fork 自有类型（BuiltinAgentBackendId、AgentDriverFactory、WorkspaceFileWrite、WorkspaceFileWriteOptions）未分类，packages/typert/generator/tests/cordis-catalog.spec.ts 在纯净 fork HEAD 上就有 3 个失败；预推送检查按改动文件映射到包根并跑整包用例，因此任何触及 packages/typert/generator 的推送都会被这道既有红挡住。要落地这条上游修复，先要补齐 fork 的目录策略登记。"
+        },
+        {
+          "commit": "630dddd1e10b324dddcd8bf720d778f1571314bf",
+          "title": "test(desktop): update default builder publish channel assertion in macos-signature",
+          "reason": "fork 的桌面发布通道固定为 nightly（installed-update-builder、electron-builder-config、macos-app-update-config 都写死 nightly），上游把断言改成 stable 与 fork 的发布配置相反。"
+        },
+        {
+          "commit": "07cc469c10881a09146c930e70f4fba81fae96a6",
+          "title": "fix(workspace-changes): give up a git command after 3 s instead of 30 s",
+          "reason": "属于产品策略改动，fork 保留 30 秒上限；上游同时改写该包 README 的中英双份，落地需要额外的翻译登记。"
+        }
+      ],
+      "validation": "聚焦用例：packages/api/session-controller、packages/client/ui-plugin-manager、packages/client/ui-conversation 共 94 个测试文件、1795 个用例通过（2 跳过）；apps/cli/tests/args.spec.ts 54 个用例通过，apps/cli 整包用例全绿。",
+      "cetusProductAnchors": {
+        "2.1.0-2026-11-30-A": {
+          "upstreamDeltaDoc": "dev-docs/2026-11-30-upstream-delta-dsh-v0.2.3-alpha.3.zh.md",
+          "verifiedOn": "2026-11-30",
+          "focusChains": [
+            "session-controller initializeDefaultModel 账号模型保留",
+            "ui-plugin-manager 开关 busy 状态",
+            "ui-conversation composer 尺寸测量与 ResizeObserver 回环",
+            "apps/cli --version 自然退出"
+          ]
+        }
+      }
     }
   },
   "reviewed": {
@@ -228,13 +332,17 @@
       "3121a4b5da",
       "6ec995d49b",
       "8953554b5e",
-      "5578ecf655"
+      "5578ecf655",
+      "308ecaf1c2",
+      "c8f38d5b5e",
+      "181e7bdf1b",
+      "fe394cc0b4"
     ],
     "files": [
       "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
       "packages/client/ui-user-questions/src/client/QuestionComposer.module.css"
     ],
-    "note": "Question composer focus fix applied with exact preimages. Full official release migration remains unapplied. Second round (2026-10-22): 8 narrowly applicable upstream fixes backported on top.",
+    "note": "Question composer focus fix applied with exact preimages. Full official release migration remains unapplied. Second round (2026-10-22): 8 narrowly applicable upstream fixes backported on top. Sixth round (2026-11-30): 4 further upstream fixes backported from dsh-v0.2.3-alpha.3 — 2 applied whole and 2 hand-carried for the fork's own semantics.",
     "validation": "QuestionComposer behavior tests passed in the 14-file, 228-test integrated regression run; full official migration remains deferred.",
     "rounds": [
       {
@@ -365,6 +473,54 @@
         "applyCheck": "every commit passed `git apply --check` against the worktree before it was applied; the other 15 path-rule candidates fail because their upstream preimage needs the upstream line this fork never took",
         "quotaAssets": "untouched — none of the applied commits touches packages/bundle/web-app/presets/ or a quota-bearing system-prompt golden",
         "validation": "vitest over the three affected packages plus a repository-wide typecheck; the web snapshot lane for the quota goldens is reported separately because the ptc-round and zcode-preset goldens fail on the uncommitted HLN v4 theme catalog and the PTC runtime, not on this round."
+      },
+      {
+        "round": "2026-11-30",
+        "baseline": "c6241a4e7f",
+        "target": "841f76d3c51966375ebed9b25512ebce4ac02079 (dsh-v0.2.3-alpha.3)",
+        "commitsInDelta": 1150,
+        "commits": [
+          {
+            "commit": "308ecaf1c2",
+            "title": "fix(ui-plugin-manager): keep a switch busy until the re-read shows its new state",
+            "paths": [
+              "packages/client/ui-plugin-manager/src/client/manager-store.ts",
+              "packages/client/ui-plugin-manager/tests/manager-store.client.spec.ts"
+            ],
+            "reason": "插件开关在重新读取到新状态之前保持 busy，避免安装或卸载尚未落定时用户重复点击；上游补丁整体干净应用。"
+          },
+          {
+            "commit": "c8f38d5b5e",
+            "title": "fix(cli): exit naturally after printing the version",
+            "paths": [
+              "apps/cli/src/args.ts",
+              "apps/cli/src/bin.ts",
+              "apps/cli/tests/args.spec.ts"
+            ],
+            "reason": "--version 不再走 process.exit，改成解析出 version 模式后自然返回；上游补丁整体干净应用。"
+          },
+          {
+            "commit": "181e7bdf1b",
+            "title": "fix(session-controller): keep the selected account model when signing in again",
+            "paths": [
+              "packages/api/session-controller/src/index.ts",
+              "packages/api/session-controller/tests/session-models.host.spec.ts"
+            ],
+            "reason": "手工回移「已保存且仍在列的账号模型不被重置、effort 一并保留」这一条；上游同批的 README 文案、README.i18n.yaml 与 cordis-host-runner 的 api-catalog.ts 不适用于 fork。"
+          },
+          {
+            "commit": "fe394cc0b4",
+            "title": "fix(ui-conversation): keep composer resize handling out of ResizeObserver loops",
+            "paths": [
+              "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+              "packages/client/ui-conversation/tests/control-row-layout.client.spec.ts"
+            ],
+            "reason": "手工回移尺寸测量的 rAF 延迟与 dispose 时取消调度；上游对 ConversationSession.tsx 的视图页签折叠改动在 fork 是另一套实现，不适用。"
+          }
+        ],
+        "applyCheck": "two upstream commits applied whole and clean; the two manual backports carry only the fork-applicable hunks; one further clean upstream commit (5b24bd5258, typert merged symbols) is deferred because the fork's own cordis-catalog projection is red for fork-owned types",
+        "quotaAssets": "untouched — none of the applied commits touches packages/bundle/web-app/presets/ or a quota-bearing system-prompt golden",
+        "validation": "vitest over packages/api/session-controller, packages/client/ui-plugin-manager and packages/client/ui-conversation: 94 test files, 1795 tests passed (2 skipped); apps/cli/tests/args.spec.ts 54 tests passed and the whole apps/cli package suite is green."
       }
     ]
   },

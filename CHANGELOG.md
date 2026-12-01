@@ -23,6 +23,17 @@
 - **正式版产品版本下的打包运行版本用例**：用例此前硬拼「产品版本.日期.序号」，预发布基线成立、正式版基线不成立（正式版必须以 `test` 字段开头），打包配置会拒绝该构建版本；现在用例用仓库自己的前缀助手从产品版本派生，两种基线都成立。
 - **发布 v2.1.0 安装包**：Windows x64 安装包落在共享缓存目录 `E:/dependency-cache/cetusprism/dist`（`CetusPrism-v2.1.0-setup.exe`，171.8 MB，SHA256 `CB2A6E3C76C43B73847F25FB0476D3EBFA984512E613BA3F4863C2BB472EC249`，未签名）。
 - **规格与证据**：[dev-docs/2026-11-30-frontend-polish-spec.zh.md](dev-docs/2026-11-30-frontend-polish-spec.zh.md) 记录了任务图、排他写入范围、波次与未验证项（codex/pi/zcode 真机协议握手因本机无可执行文件标 not_run）。
+### 上游 dsh 强化回移（dsh-v0.2.3-alpha.3）
+
+- **上游增量已拉取并逐提交评审**：本轮评审点从 `dsh-v0.2.3-alpha.2`（`4b399c39a6`）推进到 `dsh-v0.2.3-alpha.3`（`841f76d3c5`，2026-11-28），新增 1150 个提交、6033 个文件变动；934 个非合并提交里 824 个的改动路径在 fork 中不存在，104 个进入 apply 检查，其中 5 个干净通过。仓库纪律仍是不做整树合并、只做窄范围回移。
+- **账号默认模型不再被登录重置**：已保存的默认模型若仍是账号模型目录里在列的模型，就保留它和它自己的 effort，不再被重置成第一个账号模型；fork 的「账号路由优先于其他 provider 的 API Key」决策保持不变。
+- **插件开关在重新读取到新状态前保持 busy**：安装或卸载尚未落定时不再允许重复点击。
+- **composer 尺寸测量移出 ResizeObserver 回环**：测量延到 `requestAnimationFrame`，并在 dispose 时取消调度。
+- **CLI `--version` 自然退出**：打印版本后不再走 `process.exit`，改成解析出 version 模式后返回。
+- **评估后不落地的三条上游提交**：typert 的合并符号比较（补丁干净可应用，但 fork 自有的 cordis-catalog 投影对 fork 自有类型未分类、既有 3 个失败会挡住任何触及该包的推送，需先补齐目录策略登记）、macOS 签名用例把发布通道断言改成 `stable`（fork 的桌面发布通道固定为 `nightly`），以及 workspace-changes 的 3 秒 git 命令超时（fork 保留 30 秒上限，属产品策略改动）。
+- **验证**：受影响的三个包共 94 个测试文件、1795 个用例通过；CLI 参数用例 54 个通过，apps/cli 整包用例全绿。
+- **评审记录**：[dev-docs/2026-11-30-upstream-delta-dsh-v0.2.3-alpha.3.zh.md](dev-docs/2026-11-30-upstream-delta-dsh-v0.2.3-alpha.3.zh.md) 与 `docs/UPSTREAM.alignment.json` 的第六轮记录。
+
 ## [2.0.3-prelease-2026-11-26-D] - 2026-11-26
 
 ### 修复

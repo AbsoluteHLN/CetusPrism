@@ -187,8 +187,8 @@ export function parseBuiltinAgentBackend(value: unknown): BuiltinAgentBackendId 
  * The execution backends a deployment offers, plus the entry external runtimes
  * register through.
  *
- * DSH and embedded Pi Core are always ready. ZCode remains incompatible until
- * its governed runtime bridge exists; Codex requires a registered runtime.
+ * DSH, embedded Pi Core and embedded ZCode Core are always ready. Codex
+ * requires a registered external runtime.
  */
 export class BuiltinAgentBackendRegistry {
   private readonly providers = new Map<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProvider>()

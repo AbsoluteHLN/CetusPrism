@@ -1,26 +1,21 @@
 /**
  * The external-runtime execution backend: ONE mode for every upstream agent.
  *
- * Pi and ZCode are two independent upstreams that CetusPrism does not embed.
- * Each is installed from its own repository, outside this product, and each
- * exposes a line-delimited JSON protocol over stdio:
+ * The active Pi Core and ZCode Core backends embed their official schedulers
+ * and execute through CetusPrism's model, tool and Session services. This
+ * module also retains the compatibility wire adapters for separately
+ * installed subprocess runtimes. Those adapters use line-delimited JSON:
  *
  *   · Pi     — `pi --mode rpc --no-session` (github.com/earendil-works/pi)
  *   · ZCode  — `zcode app-server --stdio`    (github.com/zai-org/ZCode)
  *   · Codex  — `codex app-server --stdio`    (github.com/openai/codex)
  *
- * Because both speak the same shape — one JSON object per line, requests
- * correlated by id, streaming events as notifications, capability probing
- * instead of a handshake, no auth token because the process boundary IS the
- * trust boundary — they are ONE mode with two adapters, not two modes with
- * two foundations. The differences that remain (envelope shape, event
- * vocabulary, terminal signal) live inside the adapters, not in the product.
+ * The compatibility adapters share request ids, streaming notifications and
+ * idle detection. Their envelope, event vocabulary and terminal signal stay
+ * inside each adapter.
  *
- * What this module deliberately does NOT do:
- *   · it does not bundle, vendor or repackage either upstream;
- *   · it does not read their accounts, private configuration or storage;
- *   · it does not download them. The operator installs the upstream from its
- *     own repository; CetusPrism only locates it and speaks to it.
+ * The compatibility adapters do not read accounts, private configuration or
+ * storage. The operator installs and selects each subprocess runtime.
  */
 
 import { spawnSync } from 'node:child_process'

@@ -10984,11 +10984,11 @@ importers:
         specifier: 1.3.0
         version: 1.3.0(@aws-sdk/credential-provider-node@3.972.84)(@modelcontextprotocol/sdk@1.29.0(zod@4.4.3))(@smithy/signature-v4@5.7.4)(undici@7.30.0)(ws@8.21.0)(zod@4.4.3)
       '@zcode/contracts':
-        specifier: file:E:/dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts
-        version: file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts
+        specifier: file:../../../vendor/zcode/contracts
+        version: file:vendor/zcode/contracts
       '@zcode/core':
-        specifier: file:E:/dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core
-        version: file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core
+        specifier: file:../../../vendor/zcode/core
+        version: file:vendor/zcode/core
       js-yaml:
         specifier: '>=4.3.2 <5'
         version: 4.3.2
@@ -18962,29 +18962,29 @@ packages:
     resolution: {integrity: sha512-WoxUM/Be4hfsX06FxsvpGgfYqwgivMV7/Ol7aFuSfSmY6rRaiju4QxOEe9RUS0iYcSHWl5i9AhB1cMoE0p+XiA==}
     engines: {node: '>=18.12.0'}
 
-  '@zcode/contracts@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts, type: directory}
+  '@zcode/contracts@file:vendor/zcode/contracts':
+    resolution: {directory: vendor/zcode/contracts, type: directory}
 
-  '@zcode/core@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core, type: directory}
+  '@zcode/core@file:vendor/zcode/core':
+    resolution: {directory: vendor/zcode/core, type: directory}
 
-  '@zcode/dynamic-workflow@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/dynamic-workflow':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/dynamic-workflow, type: directory}
+  '@zcode/dynamic-workflow@file:vendor/zcode/dynamic-workflow':
+    resolution: {directory: vendor/zcode/dynamic-workflow, type: directory}
 
-  '@zcode/model-option-map@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/model-option-map':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/model-option-map, type: directory}
+  '@zcode/model-option-map@file:vendor/zcode/model-option-map':
+    resolution: {directory: vendor/zcode/model-option-map, type: directory}
 
-  '@zcode/session-control@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/session-control':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/session-control, type: directory}
+  '@zcode/session-control@file:vendor/zcode/session-control':
+    resolution: {directory: vendor/zcode/session-control, type: directory}
 
-  '@zcode/shared-types@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared-types':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared-types, type: directory}
+  '@zcode/shared-types@file:vendor/zcode/shared-types':
+    resolution: {directory: vendor/zcode/shared-types, type: directory}
 
-  '@zcode/shared@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared, type: directory}
+  '@zcode/shared@file:vendor/zcode/shared':
+    resolution: {directory: vendor/zcode/shared, type: directory}
 
-  '@zcode/zcode-cua@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/zcode-cua':
-    resolution: {directory: ../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/zcode-cua, type: directory}
+  '@zcode/zcode-cua@file:vendor/zcode/zcode-cua':
+    resolution: {directory: vendor/zcode/zcode-cua, type: directory}
 
   abbrev@1.1.1:
     resolution: {integrity: sha512-nne9/IiQ/hzIhY6pdDnbBtz7DjPTKrY00P/zvPSm5pOFkl6xuGrGnXn/VtTNNfNtAfZ9/1RtehkszU9qcTii0Q==}
@@ -26957,19 +26957,19 @@ snapshots:
       js-yaml: 4.3.2
       tslib: 2.8.1
 
-  '@zcode/contracts@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts':
+  '@zcode/contracts@file:vendor/zcode/contracts':
     dependencies:
-      '@zcode/shared': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared
+      '@zcode/shared': file:vendor/zcode/shared
       zod: 4.6.5
 
-  '@zcode/core@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core':
+  '@zcode/core@file:vendor/zcode/core':
     dependencies:
-      '@zcode/contracts': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts
-      '@zcode/dynamic-workflow': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/dynamic-workflow
-      '@zcode/session-control': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/session-control
-      '@zcode/shared': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared
-      '@zcode/shared-types': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared-types
-      '@zcode/zcode-cua': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/zcode-cua(zod@4.6.5)
+      '@zcode/contracts': file:vendor/zcode/contracts
+      '@zcode/dynamic-workflow': file:vendor/zcode/dynamic-workflow
+      '@zcode/session-control': file:vendor/zcode/session-control
+      '@zcode/shared': file:vendor/zcode/shared
+      '@zcode/shared-types': file:vendor/zcode/shared-types
+      '@zcode/zcode-cua': file:vendor/zcode/zcode-cua(zod@4.6.5)
       cheerio: 1.2.0
       diff: 9.0.0
       ipaddr.js: 1.9.1
@@ -26982,26 +26982,26 @@ snapshots:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@zcode/dynamic-workflow@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/dynamic-workflow':
+  '@zcode/dynamic-workflow@file:vendor/zcode/dynamic-workflow':
     dependencies:
       typescript: 5.9.3
 
-  '@zcode/model-option-map@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/model-option-map': {}
+  '@zcode/model-option-map@file:vendor/zcode/model-option-map': {}
 
-  '@zcode/session-control@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/session-control':
+  '@zcode/session-control@file:vendor/zcode/session-control':
     dependencies:
       zod: 4.6.5
 
-  '@zcode/shared-types@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared-types': {}
+  '@zcode/shared-types@file:vendor/zcode/shared-types': {}
 
-  '@zcode/shared@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/shared':
+  '@zcode/shared@file:vendor/zcode/shared':
     dependencies:
       '@napi-rs/keyring': 2.1.2
-      '@zcode/model-option-map': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/model-option-map
-      '@zcode/session-control': file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/session-control
+      '@zcode/model-option-map': file:vendor/zcode/model-option-map
+      '@zcode/session-control': file:vendor/zcode/session-control
       zod: 4.6.5
 
-  '@zcode/zcode-cua@file:../../dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/zcode-cua(zod@4.6.5)':
+  '@zcode/zcode-cua@file:vendor/zcode/zcode-cua(zod@4.6.5)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.29.0(zod@4.6.5)
     transitivePeerDependencies:

@@ -23,7 +23,9 @@ The composer chip lists the four backends. A backend that cannot start a session
 
 `externalRuntimes.codex` names the Codex executable when it is installed outside the PATH. The field is live: it is written from Settings, and a change takes effect without a restart — the registry rebuilds the provider and probes the executable it now names. The catalog publishes that executable and whether the deployment named it. Pi Core and ZCode Core are embedded and read no external executable.
 
-The ZCode dependency resolves to official revision `82a618d43999f50b22115cfba5d602ec2c6b9e8b`. Its source and build output live in `E:\dependency-cache\cetusprism\zcode-core\82a618d43999f50b22115cfba5d602ec2c6b9e8b`; the repository keeps only a `vendor/zcode` junction and package links. Installing or packaging on another machine requires that cache or an equivalent package link before building.
+The ZCode dependency resolves to official revision `82a618d43999f50b22115cfba5d602ec2c6b9e8b`. Source checkouts resolve it through relative `vendor/zcode` package links. Before the first source build, run `node scripts/prepare-zcode-runtime.mjs`; it prepares that revision and its dependencies outside the checkout, then creates the link. `CETUS_ZCODE_CACHE_ROOT` overrides the cache directory, `CETUS_DEPENDENCY_ROOT` selects the dependency store, and `CETUS_GITHUB_PROXY` sets the GitHub proxy. Windows installers already contain the compiled ZCode and Pi runtimes and require neither this cache nor an external executable on the target machine.
+
+Both embedded runtimes reject malformed or non-object model tool arguments instead of substituting `{}`. Tool execution still passes through CetusPrism authorization and sandbox policy; model failures retain their structured error code and provider status.
 
 ## Summary
 

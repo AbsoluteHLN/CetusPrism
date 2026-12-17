@@ -4,10 +4,11 @@ import { Agent, type AgentMessage, type AgentTool, type StreamFn } from '@earend
 import { createAssistantMessageEventStream, type AssistantMessage, type Model } from '@earendil-works/pi-ai'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent as CetusAgent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { ToolCallId, type GenerateOptions, type RequestMessage, type ToolSchema } from '@deepseek-ai/dsh-llm'
+import { LlmError, ToolCallId, type GenerateOptions, type RequestMessage, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import type { ExternalRuntimeAdapter, ExternalRuntimeCapabilities, ExternalRuntimeEvent } from './external-runtime.ts'
+import { parseToolArguments } from './tool-arguments.ts'
 
 /** Inputs for one embedded Pi Core scheduler. */
 export interface PiCoreRuntimeOptions {
@@ -41,15 +42,6 @@ function timestamp(message: RequestMessage): number {
   return 'timestamp' in message && typeof message.timestamp === 'number' ? message.timestamp : Date.now()
 }
 
-function toolArguments(raw: string): Record<string, never> {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, never> : {}
-  } catch {
-    return {}
-  }
-}
-
 /** Convert one durable Cetus message to Pi's transcript representation. */
 function toPi(message: RequestMessage): AgentMessage | undefined {
   const time = timestamp(message)
@@ -64,7 +56,7 @@ function toPi(message: RequestMessage): AgentMessage | undefined {
         content: message.content.flatMap((block): AssistantMessage['content'] => {
           if (block.type === 'text') return [{ type: 'text', text: block.text }]
           if (block.type === 'reasoning') return [{ type: 'thinking', thinking: block.text }]
-          if (block.type === 'tool-call') return [{ type: 'toolCall', id: block.id, name: block.name, arguments: toolArguments(block.arguments) }]
+          if (block.type === 'tool-call') return [{ type: 'toolCall', id: block.id, name: block.name, arguments: parseToolArguments(block.arguments, block.name) }]
           return []
         }),
         api: 'openai-completions', provider: message.source.provider, model: message.source.model,
@@ -131,6 +123,7 @@ export class PiCoreRuntime implements ExternalRuntimeAdapter {
     const scope = scopeOf(caller.ctx)
     const tools: ToolSchema[] = ctx.tools.schemas(scope)
     const history = session.deriveMessages()
+    let streamFailure: LlmError | undefined
     const last = history.at(-1)
     const initialMessages = (last?.role === 'user' ? history.slice(0, -1) : history).flatMap(message => {
       const converted = toPi(message)
@@ -185,7 +178,7 @@ export class PiCoreRuntime implements ExternalRuntimeAdapter {
             } else if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
               partial.content[chunk.index] = {
                 type: 'toolCall', id: chunk.block.id, name: chunk.block.name,
-                arguments: JSON.parse(chunk.block.arguments) as Record<string, never>,
+                arguments: parseToolArguments(chunk.block.arguments, chunk.block.name),
               }
             } else if (chunk.type === 'finish') {
               partial.stopReason = chunk.reason.kind === 'aborted' || chunk.reason.kind === 'error'
@@ -193,6 +186,12 @@ export class PiCoreRuntime implements ExternalRuntimeAdapter {
                 : chunk.reason.kind === 'tool-calls' ? 'toolUse' : chunk.reason.kind === 'max-tokens' ? 'length' : 'stop'
               if (chunk.reason.kind === 'aborted' || chunk.reason.kind === 'error') {
                 partial.errorMessage = chunk.reason.failure.message
+                streamFailure = new LlmError(chunk.reason.failure.message, chunk.reason.failure.code, {
+                  ...chunk.reason.failure.status === undefined ? {} : { status: chunk.reason.failure.status },
+                  ...chunk.reason.failure.providerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: chunk.reason.failure.providerRetryAfterMs },
+                  ...chunk.reason.failure.requestId === undefined ? {} : { requestId: chunk.reason.failure.requestId },
+                  ...chunk.reason.failure.offloadImages === undefined ? {} : { offloadImages: chunk.reason.failure.offloadImages },
+                })
                 stream.push({ type: 'error', reason: chunk.reason.kind, error: structuredClone(partial) })
               } else {
                 stream.push({ type: 'done', reason: partial.stopReason as 'stop' | 'length' | 'toolUse', message: structuredClone(partial) })
@@ -200,8 +199,10 @@ export class PiCoreRuntime implements ExternalRuntimeAdapter {
             }
           }
         } catch (error: unknown) {
-          partial.stopReason = signal.aborted ? 'aborted' : 'error'
+          const streamSignal = streamOptions?.signal ?? signal
+          partial.stopReason = streamSignal.aborted ? 'aborted' : 'error'
           partial.errorMessage = error instanceof Error ? error.message : String(error)
+          if (error instanceof LlmError) streamFailure = error
           stream.push({ type: 'error', reason: partial.stopReason, error: structuredClone(partial) })
         }
         stream.end(structuredClone(partial))
@@ -248,7 +249,9 @@ export class PiCoreRuntime implements ExternalRuntimeAdapter {
       await agent.prompt(input)
       await agent.waitForIdle()
       const last = agent.state.messages.findLast((message): message is AssistantMessage => message.role === 'assistant')
-      if (last?.stopReason === 'error' || last?.stopReason === 'aborted') throw new Error(last.errorMessage ?? `Pi stopped with ${last.stopReason}`)
+      if (last?.stopReason === 'error' || last?.stopReason === 'aborted') {
+        throw streamFailure ?? new Error(last.errorMessage ?? `Pi stopped with ${last.stopReason}`)
+      }
     } finally {
       signal.removeEventListener('abort', abort)
       unsubscribe()

@@ -3,9 +3,9 @@
  *
  * Pi Core executes embedded scheduling while CetusPrism owns model routing,
  * tool authorization, and Session writes. The turn bridging lives in
- * {@link BaseExternalAgentDriver}; this subclass contributes Pi's one
- * runtime-specific behavior: a running turn is steered live over Pi's RPC
- * channel (`steer` command) in addition to the scheduled inbox delivery.
+ * {@link BaseExternalAgentDriver}. This compatibility subclass retains the
+ * named Pi driver; embedded Pi Core uses its own scheduler and Cetus owns all
+ * model requests, tools and durable Session writes.
  *
  * @module @deepseek-ai/dsh-agent-preset-registry/pi-loop-agent
  */
@@ -42,9 +42,8 @@ export class PiLoopAgent extends BaseExternalAgentDriver<ExternalRuntimeAdapter>
   /**
    * Steer a running or queued Pi turn.
    *
-   * In addition to scheduling on the inbox, an active Pi process receives a
-   * live `steer` command over its RPC channel so mid-flight execution can be
-   * guided immediately.
+   * Queues input on the inbox. Embedded Pi Core exposes no RPC steer command;
+   * compatibility subprocess adapters may answer `steer` when available.
    */
   override steer(input: UserMessage): void {
     // Sample before super.steer: its wake is synchronous, so a post-call

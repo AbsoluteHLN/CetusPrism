@@ -14,10 +14,11 @@ import {
 } from '@zcode/contracts'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent as CetusAgent, AgentOptions } from '@deepseek-ai/dsh-agent'
-import { ToolCallId, type GenerateOptions, type StreamChunk, type ToolSchema } from '@deepseek-ai/dsh-llm'
+import { LlmError, ToolCallId, type GenerateOptions, type LlmFailure, type StreamChunk, type ToolSchema } from '@deepseek-ai/dsh-llm'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { scopeOf } from '@deepseek-ai/dsh-scope'
 import type { ExternalRuntimeAdapter, ExternalRuntimeCapabilities, ExternalRuntimeEvent } from './external-runtime.ts'
+import { parseToolArguments } from './tool-arguments.ts'
 
 /** ZCode revision used by the vendored runtime. */
 export const ZCODE_CORE_COMMIT = '82a618d43999f50b22115cfba5d602ec2c6b9e8b'
@@ -36,15 +37,6 @@ export interface ZCodeCorePosition {
   readonly step: number
 }
 
-function parseArguments(value: string): Record<string, never> {
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, never> : {}
-  } catch {
-    return {}
-  }
-}
-
 /** One official ZCode runtime; Cetus remains the only durable transcript. */
 export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
   readonly runtimeId = 'zcode' as const
@@ -61,6 +53,7 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
   private hasRequest = false
   private readonly toolNames = new Map<string, string>()
   private readonly toolResults = new Map<string, { result: unknown; isError: boolean }>()
+  private readonly finishedToolCalls = new Set<string>()
 
   private executor(): NonNullable<AgentRuntimeDeps['toolExecutor']> {
     type Executor = NonNullable<AgentRuntimeDeps['toolExecutor']>
@@ -170,12 +163,12 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
       }
       if (chunk.type === 'finish') {
         finishReason = chunk.reason.kind === 'tool-calls' ? 'tool-calls' : chunk.reason.kind === 'max-tokens' ? 'length' : chunk.reason.kind
-        if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') throw new Error(chunk.reason.failure.message)
+        if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') throw this.modelFailure(chunk.reason.failure)
       }
     }
     for await (const chunk of this.options.ctx.llm.stream(generated)) {
       if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
-        toolCalls.push({ id: chunk.block.id, name: chunk.block.name, input: parseArguments(chunk.block.arguments) })
+        toolCalls.push({ id: chunk.block.id, name: chunk.block.name, input: parseToolArguments(chunk.block.arguments, chunk.block.name) })
       }
       emitChunk(chunk)
     }
@@ -230,7 +223,7 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
         }
       } else if (chunk.type === 'block-end' && chunk.block.type === 'tool-call') {
         const tool = toolIds.get(chunk.index)
-        const call = { id: chunk.block.id, name: chunk.block.name, input: parseArguments(chunk.block.arguments) }
+        const call = { id: chunk.block.id, name: chunk.block.name, input: parseToolArguments(chunk.block.arguments, chunk.block.name) }
         toolCalls.push(call)
         if (tool !== undefined) {
           tool.id = call.id
@@ -241,7 +234,7 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
         yield { type: 'tool_call', toolCall: call }
       } else if (chunk.type === 'finish') {
         finishReason = chunk.reason.kind === 'tool-calls' ? 'tool-calls' : chunk.reason.kind === 'max-tokens' ? 'length' : chunk.reason.kind
-        if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') throw new Error(chunk.reason.failure.message)
+        if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') throw this.modelFailure(chunk.reason.failure)
       }
     }
     yield { type: 'finish', finishReason, usage }
@@ -328,23 +321,47 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
         args: data.input, ...this.position,
       })
     } else if (event.type === 'tool_call_result') {
+      const toolCallId = String(data.toolCallId ?? '')
+      if (this.finishedToolCalls.has(toolCallId)) return
+      this.finishedToolCalls.add(toolCallId)
       const result = data.result
       const output = typeof result === 'object' && result !== null && 'output' in result ? result.output : result
+      const settled = this.toolResults.get(toolCallId)
       this.emit({
-        type: 'tool_finished', toolCallId: String(data.toolCallId ?? ''), toolName: String(data.toolName ?? ''),
-        result: typeof output === 'string' ? output : JSON.stringify(output),
-        isError: false,
+        type: 'tool_finished', toolCallId, toolName: String(data.toolName ?? ''),
+        result: settled?.result ?? (typeof output === 'string' ? output : JSON.stringify(output)),
+        isError: settled?.isError ?? false,
         ...this.position,
       })
+      this.toolResults.delete(toolCallId)
+      this.toolNames.delete(toolCallId)
+    } else if (event.type === 'tool_call_error') {
+      const toolCallId = String(data.toolCallId ?? '')
+      if (this.finishedToolCalls.has(toolCallId)) return
+      const settled = this.toolResults.get(toolCallId)
+      const error = data.error
+      const message = typeof error === 'object' && error !== null && 'message' in error
+        ? String(error.message)
+        : settled?.result ?? 'Tool execution failed'
+      this.finishedToolCalls.add(toolCallId)
+      this.emit({
+        type: 'tool_finished', toolCallId, toolName: this.toolNames.get(toolCallId) ?? '',
+        result: message, isError: true, ...this.position,
+      })
+      this.toolResults.delete(toolCallId)
+      this.toolNames.delete(toolCallId)
     } else if (event.type === 'streaming_tool_ledger_updated' && data.status === 'tool_result_committed') {
       const toolCallId = String(data.toolCallId ?? '')
+      if (this.finishedToolCalls.has(toolCallId)) return
       const settled = this.toolResults.get(toolCallId)
       if (settled !== undefined) {
+        this.finishedToolCalls.add(toolCallId)
         this.emit({
           type: 'tool_finished', toolCallId, toolName: this.toolNames.get(toolCallId) ?? String(data.toolName ?? ''),
           result: settled.result, isError: settled.isError, ...this.position,
         })
         this.toolResults.delete(toolCallId)
+        this.toolNames.delete(toolCallId)
       }
     }
   }
@@ -382,12 +399,17 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
     this.currentTurn = this.position?.turn ?? 0
     this.currentStep = this.position?.step ?? 0
     this.hasRequest = false
+    this.toolNames.clear()
+    this.toolResults.clear()
+    this.finishedToolCalls.clear()
     const unsubscribe = runtime.subscribeEvents({ onSessionEvent: this.onEvent })
     const abort = (): void => { runtime.stopActiveForegroundExecution() }
     signal.addEventListener('abort', abort, { once: true })
     try {
       await runtime.executeTurn(input, undefined, { abortSignal: signal })
       signal.throwIfAborted()
+    } catch (error: unknown) {
+      throw this.locateLlmFailure(error) ?? error
     } finally {
       signal.removeEventListener('abort', abort)
       unsubscribe()
@@ -397,4 +419,24 @@ export class ZCodeCoreRuntime implements ExternalRuntimeAdapter {
   }
 
   async abortTurn(): Promise<void> { this.runtime?.stopActiveForegroundExecution() }
+
+  private modelFailure(failure: LlmFailure): LlmError {
+    return new LlmError(failure.message, failure.code, {
+      ...failure.status === undefined ? {} : { status: failure.status },
+      ...failure.providerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: failure.providerRetryAfterMs },
+      ...failure.requestId === undefined ? {} : { requestId: failure.requestId },
+      ...failure.offloadImages === undefined ? {} : { offloadImages: failure.offloadImages },
+    })
+  }
+
+  private locateLlmFailure(error: unknown): LlmError | undefined {
+    if (error instanceof LlmError) return error
+    if (error instanceof AggregateError) {
+      for (const member of error.errors) {
+        const failure = this.locateLlmFailure(member)
+        if (failure !== undefined) return failure
+      }
+    }
+    return error instanceof Error ? this.locateLlmFailure(error.cause) : undefined
+  }
 }

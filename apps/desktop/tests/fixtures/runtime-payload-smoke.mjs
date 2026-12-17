@@ -163,6 +163,8 @@ try {
   checkHtml()
   await checkPty()
   await checkSearch()
+  await import(pathToFileURL(requireRuntime.resolve('@zcode/core')).href)
+  await import(pathToFileURL(requireRuntime.resolve('@earendil-works/pi-agent-core')).href)
 } finally {
   // This private tree contains only fixture files; Windows may release handles after terminal exit.
   await rm(scratch, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 })
@@ -171,5 +173,5 @@ try {
 // Natural event-loop drain includes node-pty's worker and console-list helper teardown.
 process.once('beforeExit', () => {
   console.log(JSON.stringify({ node: process.versions.node, platform: process.platform, arch: process.arch,
-    koffi: true, sharp: true, html: true, pty: true, pnpm: true, grep: true, glob: true }))
+    koffi: true, sharp: true, html: true, pty: true, pnpm: true, grep: true, glob: true, zcode: true, pi: true }))
 })

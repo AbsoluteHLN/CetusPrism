@@ -23,7 +23,9 @@ Composer 的底座入口列出这四个底座。无法启动会话的底座会�
 
 `externalRuntimes.codex` 指定安装在 PATH 之外的 Codex 可执行文件。该字段是 live 的：它由设置界面写入，变更无需重启即可生效——注册表会重建 provider 并重新探测新指名的可执行文件。目录同时发布该可执行文件以及部署是否指名了它。Pi Core 与 ZCode Core 已内嵌，不读取外部可执行文件。
 
-ZCode 依赖解析到官方修订 `82a618d43999f50b22115cfba5d602ec2c6b9e8b`。源码与构建产物位于 `E:\dependency-cache\cetusprism\zcode-core\82a618d43999f50b22115cfba5d602ec2c6b9e8b`；仓库只保留 `vendor/zcode` 目录联接与包链接。在其他机器安装或打包前，必须提供该缓存或等价的包链接。
+ZCode 依赖解析到官方修订 `82a618d43999f50b22115cfba5d602ec2c6b9e8b`。源码检出通过相对的 `vendor/zcode` 包链接解析它。首次构建源码前运行 `node scripts/prepare-zcode-runtime.mjs`；脚本在检出目录之外准备该修订及依赖，然后创建链接。`CETUS_ZCODE_CACHE_ROOT` 指定缓存目录，`CETUS_DEPENDENCY_ROOT` 选择依赖存储位置，`CETUS_GITHUB_PROXY` 设置 GitHub 代理。Windows 安装包已经包含编译后的 ZCode 与 Pi 运行时；目标机器既不需要该缓存，也不需要外部可执行文件。
+
+两个内嵌运行时都会拒绝格式错误或非对象的模型工具参数，不再用 `{}` 替代。工具执行仍经过 CetusPrism 授权与沙箱策略；模型失败保留结构化错误码和提供商状态。
 
 ## 概述
 

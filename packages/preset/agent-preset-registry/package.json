@@ -64,7 +64,7 @@
     "@deepseek-ai/dsh-typert-protocol": "workspace:*"
   },
   "dependencies": {
-    "@zcode/core": "file:E:/dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core",
+    "@zcode/core": "file:../../../vendor/zcode/core",
     "@deepseek-ai/dsh-app-boot": "workspace:*",
     "@deepseek-ai/dsh-atomic-write": "workspace:*",
     "@deepseek-ai/dsh-util-values": "workspace:*",
@@ -74,10 +74,9 @@
     "@earendil-works/pi-ai": "1.3.0",
     "js-yaml": "^4.2.0",
     "zod": "^4.4.3",
-    "@zcode/contracts": "file:E:/dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/contracts"
+    "@zcode/contracts": "file:../../../vendor/zcode/contracts"
   },
   "devDependencies": {
-    "@zcode/core": "file:E:/dependency-cache/cetusprism/zcode-core/82a618d43999f50b22115cfba5d602ec2c6b9e8b/core",
     "@deepseek-ai/cordis": "workspace:~",
     "@deepseek-ai/cordis-plugin-group": "workspace:~",
     "@deepseek-ai/cordis-plugin-include": "workspace:~",

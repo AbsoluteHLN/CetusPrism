@@ -50,7 +50,7 @@ class ScriptedAdapter extends LlmAdapter {
   readonly requests: GenerateOptions[] = []
   private index = 0
 
-  constructor(private readonly rounds: StreamChunk[][]) { super() }
+  constructor(readonly rounds: StreamChunk[][]) { super() }
 
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     this.requests.push(structuredClone(options))
@@ -202,6 +202,59 @@ describe('PiCoreDriver', () => {
       expect(resumed.agent.session.snapshotEvents().at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'completed' } } })
     } finally {
       await resumed.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('rejects malformed model tool JSON without executing the tool', async () => {
+    const ctx = await harness()
+    const adapter = new ScriptedAdapter([toolRound('pi-invalid')])
+    adapter.rounds[0] = [adapter.rounds[0]![0]!, adapter.rounds[0]![1]!, {
+      type: 'block-end', index: 0,
+      block: { type: 'tool-call', id: ToolCallId('pi-invalid'), name: 'record', arguments: '{"text":' },
+    }]
+    ctx.llm.registerAdapter(['cetus'], adapter)
+    let executions = 0
+    ctx.tools.register(defineTool({
+      name: 'record', description: 'record text', parameters: { text: { type: 'string', required: true } },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute() { executions += 1; return 'unexpected' },
+    }))
+    const handle = await ctx.agentLoop.createAgent(ctx, {
+      sessionId: SessionId('pi-core-invalid-json'), agentOptions: { provider: 'cetus', model: 'test-model' },
+      driver: createPiCoreDriver(),
+    })
+    try {
+      prompt(handle.agent, 'run')
+      await handle.agent.whenIdle()
+      expect(executions).toBe(0)
+      expect(handle.agent.session.snapshotEvents().at(-1)).toMatchObject({
+        type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'INVALID_ARGS' } } },
+      })
+    } finally {
+      await handle.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('preserves structured model failure facts', async () => {
+    const ctx = await harness()
+    const adapter = new ScriptedAdapter([[{
+      type: 'finish', reason: { kind: 'error', failure: { message: 'rate limited', code: 'RATE_LIMIT', status: 429 } },
+    }]])
+    ctx.llm.registerAdapter(['cetus'], adapter)
+    const handle = await ctx.agentLoop.createAgent(ctx, {
+      sessionId: SessionId('pi-core-rate-limit'), agentOptions: { provider: 'cetus', model: 'test-model' },
+      driver: createPiCoreDriver(),
+    })
+    try {
+      prompt(handle.agent, 'run')
+      await handle.agent.whenIdle()
+      expect(handle.agent.session.snapshotEvents().at(-1)).toMatchObject({
+        type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'RATE_LIMIT', status: 429 } } },
+      })
+    } finally {
+      await handle.dispose()
       await ctx.fiber.dispose()
     }
   })

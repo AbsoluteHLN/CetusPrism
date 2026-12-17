@@ -48,7 +48,7 @@ function textRound(text: string): StreamChunk[] {
 class ScriptedAdapter extends LlmAdapter {
   readonly requests: GenerateOptions[] = []
   private index = 0
-  constructor(private readonly rounds: StreamChunk[][]) { super() }
+  constructor(readonly rounds: StreamChunk[][]) { super() }
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     this.requests.push(structuredClone(options))
     const round = this.rounds[this.index++]
@@ -93,6 +93,8 @@ describe('ZCodeCoreDriver', () => {
       expect(events.at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'completed' } } })
       expect(executions).toBe(1)
       expect(adapter.requests).toHaveLength(2)
+      expect(events.filter(event => event.type === 'tool/call')).toHaveLength(1)
+      expect(events.filter(event => event.type === 'tool/result')).toHaveLength(1)
       expect(events.filter(event => event.type === 'step/start')).toHaveLength(2)
       expect(events.find(event => event.type === 'tool/call')).toMatchObject({ data: { name: 'record' } })
       expect(events.find(event => event.type === 'tool/result')).toMatchObject({ data: { message: { isError: false } } })
@@ -187,6 +189,59 @@ describe('ZCodeCoreDriver', () => {
       expect(resumed.agent.session.snapshotEvents().at(-1)).toMatchObject({ type: 'turn/end', data: { reason: { kind: 'completed' } } })
     } finally {
       await resumed.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('rejects malformed model tool JSON without executing the tool', { timeout: 30_000 }, async () => {
+    const ctx = await harness()
+    const adapter = new ScriptedAdapter([toolRound('z-invalid')])
+    adapter.rounds[0] = [adapter.rounds[0]![0]!, adapter.rounds[0]![1]!, {
+      type: 'block-end', index: 0,
+      block: { type: 'tool-call', id: ToolCallId('z-invalid'), name: 'record', arguments: '{"text":' },
+    }]
+    ctx.llm.registerAdapter(['cetus'], adapter)
+    let executions = 0
+    ctx.tools.register(defineTool({
+      name: 'record', description: 'record text', parameters: { text: { type: 'string', required: true } },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] },
+      async execute() { executions += 1; return 'unexpected' },
+    }))
+    const handle = await ctx.agentLoop.createAgent(ctx, {
+      sessionId: SessionId('zcode-core-invalid-json'), agentOptions: { provider: 'cetus', model: 'test-model' },
+      driver: createZCodeCoreDriver(),
+    })
+    try {
+      prompt(handle.agent, 'run')
+      await handle.agent.whenIdle()
+      expect(executions).toBe(0)
+      expect(handle.agent.session.snapshotEvents().at(-1)).toMatchObject({
+        type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'INVALID_ARGS' } } },
+      })
+    } finally {
+      await handle.dispose()
+      await ctx.fiber.dispose()
+    }
+  })
+
+  it('preserves structured model failure facts', { timeout: 30_000 }, async () => {
+    const ctx = await harness()
+    const adapter = new ScriptedAdapter([[{
+      type: 'finish', reason: { kind: 'error', failure: { message: 'rate limited', code: 'RATE_LIMIT', status: 429 } },
+    }]])
+    ctx.llm.registerAdapter(['cetus'], adapter)
+    const handle = await ctx.agentLoop.createAgent(ctx, {
+      sessionId: SessionId('zcode-core-rate-limit'), agentOptions: { provider: 'cetus', model: 'test-model' },
+      driver: createZCodeCoreDriver(),
+    })
+    try {
+      prompt(handle.agent, 'run')
+      await handle.agent.whenIdle()
+      expect(handle.agent.session.snapshotEvents().at(-1)).toMatchObject({
+        type: 'turn/end', data: { reason: { kind: 'error', error: { code: 'RATE_LIMIT', status: 429 } } },
+      })
+    } finally {
+      await handle.dispose()
       await ctx.fiber.dispose()
     }
   })

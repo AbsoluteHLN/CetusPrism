@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { CHECKPOINT_EXEMPT_ENV, checkpointExemptSuites } from './checkpoint-exempt.ts'
+import { pnpmInvocation } from './pnpm-invocation.ts'
 
 /**
  * Pre-push focused vitest gate (lefthook).
@@ -106,20 +107,19 @@ if (changed.some(file => file.startsWith('native/')) || !existsSync(resolve(repo
 const orderedTargets = [...targets].sort()
 console.log(`pre-push focused vitest: ${orderedTargets.join(', ')}`)
 
-// shell on Windows: npx resolves to npx.cmd, and Node refuses to spawn .cmd
-// shims without a shell.
-const child = spawn(
-  'npx',
-  ['vitest', 'run', '--config', 'configs/vitest.config.ts', '--passWithNoTests', ...orderedTargets],
-  {
-    cwd: repoRoot,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-    signal: AbortSignal.timeout(VITEST_TIMEOUT_MS),
-    // The suites whose verdict depends on host-level behaviour stay with CI.
-    env: { ...process.env, [CHECKPOINT_EXEMPT_ENV]: '1' },
-  },
-)
+const vitestArgs = ['exec', 'vitest', 'run', '--config', 'configs/vitest.config.ts', '--passWithNoTests', ...orderedTargets]
+const localPnpm = resolve(repoRoot, 'node_modules/pnpm/bin/pnpm.cjs')
+const invocation = process.env.npm_execpath
+  ? pnpmInvocation(vitestArgs)
+  : { command: process.execPath, args: [localPnpm, ...vitestArgs] }
+const pnpmEntrypoint = invocation.command === process.execPath ? invocation.args[0]! : invocation.command
+const child = spawn(invocation.command, invocation.args, {
+  cwd: repoRoot,
+  stdio: 'inherit',
+  signal: AbortSignal.timeout(VITEST_TIMEOUT_MS),
+  // The suites whose verdict depends on host-level behaviour stay with CI.
+  env: { ...process.env, npm_execpath: pnpmEntrypoint, [CHECKPOINT_EXEMPT_ENV]: '1' },
+})
 
 child.on('exit', (code, signal) => {
   if (signal === 'SIGTERM') {

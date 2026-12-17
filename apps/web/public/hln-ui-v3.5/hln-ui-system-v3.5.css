@@ -868,7 +868,7 @@
   z-index: 0;
   pointer-events: none;
   opacity: 0;
-  will-change: transform, opacity, background-position;
+  will-change: transform, opacity;
 }
 
 [data-hln-ui-root][data-hln-bg-motion] > :not(.hln-stochastic-canvas) {
@@ -887,6 +887,7 @@
 
 /* 1. tensor-stream: Bidirectional data-stream hairlines + subtle vector sub-grid */
 [data-hln-ui-root][data-hln-bg-motion="tensor-stream"]::before {
+  inset: -48px;
   background-image:
     linear-gradient(90deg, color-mix(in srgb, var(--hln-ui-line) 46%, transparent) 1px, transparent 1px),
     linear-gradient(180deg, color-mix(in srgb, var(--hln-ui-line) 46%, transparent) 1px, transparent 1px),
@@ -905,6 +906,7 @@
 
 /* 2. neural-dag: Directed acyclic graph lattice & diagonal vector connections */
 [data-hln-ui-root][data-hln-bg-motion="neural-dag"]::before {
+  inset: -37px -64px;
   background-image:
     linear-gradient(30deg, color-mix(in srgb, var(--hln-ui-line) 38%, transparent) 1px, transparent 1px),
     linear-gradient(150deg, color-mix(in srgb, var(--hln-ui-line) 38%, transparent) 1px, transparent 1px),
@@ -923,6 +925,7 @@
 
 /* 3. fourier-harmonics: Phase-shifted harmonic interference lines */
 [data-hln-ui-root][data-hln-bg-motion="fourier-harmonics"]::before {
+  inset: -48px -80px;
   background-image:
     repeating-linear-gradient(0deg, transparent 0 23px, color-mix(in srgb, var(--hln-ui-accent) 16%, transparent) 23px 24px),
     repeating-linear-gradient(90deg, transparent 0 79px, color-mix(in srgb, var(--hln-ui-line) 42%, transparent) 79px 80px);
@@ -939,6 +942,7 @@
 
 /* 4. procedural-matrix: Quantized register grid with major 96px blocks */
 [data-hln-ui-root][data-hln-bg-motion="procedural-matrix"]::before {
+  inset: -96px;
   background-image:
     linear-gradient(90deg, color-mix(in srgb, var(--hln-ui-accent) 20%, transparent) 1px, transparent 1px),
     linear-gradient(180deg, color-mix(in srgb, var(--hln-ui-accent) 20%, transparent) 1px, transparent 1px),
@@ -962,6 +966,7 @@
 
 /* 6. clock-bus: Synchronous parallel bus traces */
 [data-hln-ui-root][data-hln-bg-motion="clock-bus"]::before {
+  inset: -144px -72px;
   background-image:
     linear-gradient(90deg, color-mix(in srgb, var(--hln-ui-line) 50%, transparent) 1px, transparent 1px),
     linear-gradient(180deg, color-mix(in srgb, var(--hln-ui-accent) 16%, transparent) 1px, transparent 1px);
@@ -987,8 +992,8 @@
 }
 
 @keyframes hln-v35-bg-stream-glide {
-  0%   { background-position: 0 0, 0 0, -320px 0; }
-  100% { background-position: 48px 48px, 48px 48px, 1280px 0; }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(48px, 48px, 0); }
 }
 
 @keyframes hln-v35-bg-stream-pulse {
@@ -997,23 +1002,23 @@
 }
 
 @keyframes hln-v35-bg-dag-drift {
-  0%   { background-position: 0 0, 0 0, 0 0; }
-  100% { background-position: 64px 37px, -64px 37px, 128px 0; }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(64px, 37px, 0); }
 }
 
 @keyframes hln-v35-bg-harmonic-wave {
-  0%   { background-position: 0 0, 0 0; }
-  100% { background-position: 0 48px, 80px 0; }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(80px, 48px, 0); }
 }
 
 @keyframes hln-v35-bg-matrix-pan {
-  0%   { background-position: 0 0, 0 0, 0 0, 0 0; }
-  100% { background-position: 96px 96px, 96px 96px, 24px 24px, 24px 24px; }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(96px, 96px, 0); }
 }
 
 @keyframes hln-v35-bg-bus-clock {
-  0%   { background-position: 0 0, 0 0; }
-  100% { background-position: 72px 0, 0 144px; }
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(72px, 144px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

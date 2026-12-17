@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   classifyFileType, fileExtension, FileTypeIcon, type FileTypeKind,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { classifyCodeFileType } from '../src/code-file-types.ts'
 import css from '../src/FileTypeIcon.module.css'
 
 afterEach(cleanup)
@@ -55,6 +56,15 @@ describe('classifyFileType', () => {
     ['archive.tar/.hidden', 'other'],
   ] as [string, Exclude<FileTypeKind, 'folder'>][])('%s → %s', (path, type) => {
     expect(classifyFileType(path)).toBe(type)
+  })
+})
+
+describe('Object.prototype key names', () => {
+  it.each(['constructor', '__proto__', 'toString', 'hasOwnProperty'])('%s misses file type tables', (key) => {
+    expect(classifyFileType(key)).toBe('other')
+    expect(classifyFileType(`archive.${key}`)).toBe('other')
+    expect(classifyFileType(`${key}.md`)).toBe('markdown')
+    expect(classifyCodeFileType(key, key)).toBeNull()
   })
 })
 

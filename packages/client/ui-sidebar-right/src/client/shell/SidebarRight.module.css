@@ -67,6 +67,12 @@
   transition: transform var(--ds-transition-duration-slow) var(--ds-ease-in-out);
 }
 
+.panel[data-sidebar-right-open] :global([data-sidebar-right-settling]) {
+  transform: translateX(var(--dsh-sidebar-width));
+  visibility: hidden;
+  transition: none;
+}
+
 .panel[data-sidebar-right-panel='fullscreen'] {
   --dsh-dockkit-dock-layer: 40;
 }

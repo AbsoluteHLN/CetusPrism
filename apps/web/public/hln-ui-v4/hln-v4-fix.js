@@ -107,7 +107,7 @@
   // the accent. The planes stay with the stylesheet; the skin carries the
   // identity, which is what a theme the stylesheet has no block for needs.
   function skinForTheme(id) {
-    var theme = themeById(id)
+    var theme = themeById(THEME_MIGRATIONS[id] || id)
     if (!theme) return undefined
     return {
       id: theme.id,

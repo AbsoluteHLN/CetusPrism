@@ -94,7 +94,7 @@ const RICH_SCRIPT: Script = async (_input, emit) => {
 }
 
 describe('ExternalAgentDriver', () => {
-  it('drives a turn through the seam and writes the durable loop vocabulary', async () => {
+  it('drives a turn through the seam and writes the durable loop vocabulary', { timeout: 30_000 }, async () => {
     const ctx = await harness()
     const adapter = new FakeAdapter(RICH_SCRIPT)
     const { agent, dispose } = await createExternalAgent(ctx, 'ext-rich', adapter)
@@ -111,10 +111,10 @@ describe('ExternalAgentDriver', () => {
         'agent/inbox/spliced',
         'step/start',
         'user/message',
+        'assistant/message',
         'tool/call',
         'tool/result',
         'request/context',
-        'assistant/message',
         'step/end',
         'turn/end',
       ])

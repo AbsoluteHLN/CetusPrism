@@ -12,6 +12,7 @@ import {
   bindSession,
   closeFile,
   collapseDirectory,
+  editFile,
   expandDirectory,
   INITIAL_IDE_STATE,
   openFile,
@@ -59,6 +60,30 @@ describe('the IDE workspace model', () => {
     expect(rebound.root).toBe('/other')
     expect(rebound.levels.size).toBe(0)
     expect(rebound.files).toEqual([])
+  })
+
+  it('keeps project files and edits when switching conversations', () => {
+    const bound = bindSession(INITIAL_IDE_STATE, SID, '/project', REFERENCE, 'one')
+    const opened = openFile(bound, file('/project/a.ts'))
+    const edited = editFile(opened, '/project/a.ts', 'changed')
+
+    const switched = bindSession(edited, OTHER, '/project', REFERENCE, 'two')
+
+    expect(switched.sessionId).toBe(OTHER)
+    expect(switched.files).toBe(edited.files)
+    expect(switched.levels).toBe(edited.levels)
+    expect(switched.files[0]?.dirty).toBe(true)
+  })
+
+  it('recognizes the same Windows project with different separators and case', () => {
+    const bound = bindSession(INITIAL_IDE_STATE, SID, 'E:\\Projects\\App', REFERENCE, 'one')
+    const opened = openFile(bound, file('E:/Projects/App/a.ts'))
+    const edited = editFile(opened, 'E:/Projects/App/a.ts', 'changed')
+
+    const switched = bindSession(edited, OTHER, 'e:/projects/app/', REFERENCE, 'two')
+
+    expect(switched.files).toBe(edited.files)
+    expect(switched.files[0]?.dirty).toBe(true)
   })
 
   it('keeps the tree and the tabs when the same session is bound again', () => {

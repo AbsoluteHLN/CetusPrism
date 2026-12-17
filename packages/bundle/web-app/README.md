@@ -56,7 +56,7 @@ Saved model selections override the composition default. The settings card accep
 | `publicUrl` | Unset | Advertised HTTP(S) application root; otherwise announce the listener's loopback URL |
 | `trustedHosts` | `[]` | Extra hosts allowed to reach the GUI from the network |
 
-The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-web-app) lists this runtime plugin's accepted fields and their JSDoc. The shipped composition inserts the `schedule` service row and the `ui-schedule` task page row, while the clock reading and the four reminder tools belong to the `standard`, `cordis`, `ptc`, and `zcode-inspired` presets. The `tool-subagent` and `tool-subagent-fork` rows in those presets deny the four tools, so a delegated child's scope never lists them.
+The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-web-app) lists this runtime plugin's accepted fields and their JSDoc. The shipped composition inserts the `schedule` service row and the `ui-schedule` task page row, while the clock reading and the four reminder tools belong to the `standard`, `cordis`, and `ptc` presets. The `tool-subagent` and `tool-subagent-fork` rows in those presets deny the four tools, so a delegated child's scope never lists them.
 
 <a id="public-deployments"></a>
 ### Listening, trust, and public deployments
@@ -77,9 +77,9 @@ The composition mounts the right Sidebar's [computer control panel](../../client
 
 ### Per-session agent setup
 
-Each new browser session selects a shipped preset (`standard` by default). The new-task Agent preset menu can choose `zcode-inspired`; the choice is recorded for that session, and an existing session keeps its recorded preset. The Agent presets settings page changes the new-task default and edits preset child plugins; saves persist in `$DSH_HOME/profiles/web/cordis.patch.yml`.
+Each new browser session selects a shipped preset (`standard` by default). The new-task Agent preset menu offers Standard, PTC, Minimal, and Creator; the choice is recorded for that session, and an existing session keeps its recorded preset. The Agent presets settings page changes the new-task default and edits preset child plugins; saves persist in `$DSH_HOME/profiles/web/cordis.patch.yml`.
 
-The `zcode-inspired` preset retains the Standard mode tools and policies and adds inspect, plan, and evidence guidance through native persona text. It follows the public ZCode 3.15.1 (`aac4755666d09fdcd70272fcf063c077a639015f`) principles without importing ZCode runtime, credentials, or private configuration. It uses the selected provider and model, so the separate Models settings still controls provider and model choice. Choose Standard again as the new-task default to roll back future sessions.
+ZCode is not a preset. It is an execution backend using the embedded official ZCode `AgentRuntime`; model selection remains independent. A persisted `zcode-inspired` persona identity resolves to `standard` for compatibility without adding a menu entry or rewriting the session log.
 
 Creator's plugin-management tool is enabled only when the Host provides an editable profile.
 
@@ -117,7 +117,7 @@ The URL line and browser handoff are readiness signals: supervisors RPC as soon 
 | [`src/public-url.ts`](src/public-url.ts) | Advertised-root validation and trailing-slash normalization; a leaf module for local imports, not package API |
 | [`src/startup.ts`](src/startup.ts) | The `web-startup` provider: `--host`, `--port`, `--public-url`, `--trusted-host`, `--no-open`, `--help` |
 | [`cordis.patch.yml`](cordis.patch.yml) | The web patch: restated base values, web host rows, browser roster, preset registry |
-| [`presets/`](presets) | Shipped preset declarations (`standard`, `ptc`, `minimal`, `cordis`, `zcode-inspired`); Standard and ZCode declarations share [`standard.patch.yml`](presets/standard.patch.yml) |
+| [`presets/`](presets) | Shipped preset declarations (`standard`, `ptc`, `minimal`, `cordis`) inserted by [`standard.patch.yml`](presets/standard.patch.yml) |
 | [`tests/web-app.spec.ts`](tests/web-app.spec.ts) | Dist resolution, fallback seat, prompt sections, readiness, advertised URL publication |
 | [`tests/startup.spec.ts`](tests/startup.spec.ts) | Command-line parsing over a real Loader tree |
 | [`tests/public-url.spec.ts`](tests/public-url.spec.ts) | Advertised-root parsing and normalization |

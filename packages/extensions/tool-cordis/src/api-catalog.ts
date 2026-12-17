@@ -94,9 +94,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: 'async saveSelection(next: ModelSelection): Promise<void>',
-        description: 'Save the complete default model selection. A deployment without a configuration editor keeps its composition entry. Saves commit in submission order; a failed save rejects its caller without blocking later saves.',
+        description: 'Save the complete default model selection. The live Config references update immediately; profile persistence is optional when a configuration editor is mounted. Saves commit in submission order; a failed write rejects its caller without blocking later saves.',
         parameters: [{ name: 'next', description: 'resolved selection accepted by an entry point.' }],
-        returns: 'fulfillment after the optional profile write settles.',
+        returns: 'fulfillment after the live entry and optional profile write settle.',
       },
     ],
   },
@@ -136,6 +136,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'Registry of YAML-declared presets and the revisions live Agents retain.',
     methods: [
       {
+        signature: 'public readonly config: Config',
+        description: 'Validated preset-registry configuration.',
+        parameters: [],
+      },
+      {
         signature: 'registerBackend(provider: BuiltinAgentBackendProvider): () => void',
         description: 'Register an installed runtime as an execution backend.\n\nThis is the one entry an external runtime uses: the adapter answers a probe, and CetusPrism keeps no credential, private configuration or runtime file for it.',
         parameters: [{ name: 'provider', description: 'the adapter that owns the runtime.' }],
@@ -146,6 +151,24 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         description: 'Read the execution backends this deployment offers.',
         parameters: [],
         returns: 'DSH first, then every external backend with its current state.',
+      },
+      {
+        signature: 'currentBackend(): BuiltinAgentBackendId',
+        description: 'The backend the next created session runs on.\n\nA session binds its backend when it is created, and the binding it records in its own log is what a resume reads back. This selection therefore decides what the NEXT session binds, nothing else.',
+        parameters: [],
+        returns: 'the selected backend identity.',
+      },
+      {
+        signature: '@Remote(\'selectBackend\') selectBackend(agentBackend: string): string',
+        description: 'Choose the backend the next created session runs on.\n\nThe pick is refused when the backend cannot start a session: the composer explains the limitation instead of recording a choice nothing would honour.',
+        parameters: [{ name: 'agentBackend', description: 'requested backend identity.' }],
+        returns: 'the committed backend identity.',
+      },
+      {
+        signature: 'backendDriver(backend: BuiltinAgentBackendId): AgentDriverFactory | undefined',
+        description: 'The Agent driver factory for one execution backend.\n\nThe native backend owns no driver factory: omitting the driver builds the factory\'s default React loop, which IS the DSH backend. An external backend hands the Agent lifecycle to its own runtime, and the returned factory is what the session factory binds for the session\'s whole life.',
+        parameters: [{ name: 'backend', description: 'the backend identity.' }],
+        returns: 'the driver factory, or undefined for the native backend.',
       },
       {
         signature: 'async register(definition: PresetDefinition): Promise<() => Promise<void>>',
@@ -2063,9 +2086,9 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
       },
       {
         signature: '@Remote async initializeDefaultModel(): Promise<void>',
-        description: 'Select the first available account model after login when no provider API key is configured.',
+        description: 'Select the first available account model after login or when stored credentials resume. CetusPrism prefers the account route even when other providers have configured API keys. A saved default that already names a listed account model is kept with its own effort, so a later login does not undo the account model the user picked.',
         parameters: [],
-        returns: 'after saving the first available model or retaining the existing default.',
+        returns: 'after saving the first available account model.',
       },
       {
         signature: '@Remote(\'modelCatalog\') modelCatalog(): Promise<ModelCatalog>',
@@ -3624,6 +3647,11 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     description: 'The browser HTTP carrier service. Activation listens immediately. Route registration order does not affect requests because configured named routes must be distinct, and the fallback handler answers anything not yet claimed during startup with 404 until its owner registers. A listen failure rejects initialization, and the boot process reports the failed fiber.',
     methods: [
       {
+        signature: 'setRevokedSerials(serials: readonly string[]): void',
+        description: 'Replace the revoked-serial denylist at runtime (e.g. after an operator revokes a device). Already-connected sockets are not retroactively dropped; the refusal applies from the next handshake.',
+        parameters: [{ name: 'serials', description: 'hex serial numbers to refuse, replacing the current set.' }],
+      },
+      {
         signature: 'register(route: WebRoute): () => void',
         description: 'Register a named route. Duplicate (kind, path) throws — route patterns are a composition-level contract, so a collision is a misconfiguration.',
         parameters: [{ name: 'route', description: 'kind, path, and the owning handler.' }],
@@ -3808,6 +3836,13 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
         parameters: [{ name: 'workspaceFileScope', description: 'header-derived workspace root for the Session identity on the wire.' }, { name: 'path', description: 'target path; the Host determines its type and confines directories to the workspace.' }, { name: 'signal', description: 'generation cancellation.' }],
         returns: '`ready` once the target watch is active, then current metadata for queued and live invalidations.',
         throws: ['RemoteError when watching is unavailable or a directory is outside the workspace.'],
+      },
+      {
+        signature: '@Remote async write( workspaceFileScope: WorkspaceFileScope, path: string, content: string, options: WorkspaceFileWriteOptions, signal: AbortSignal, ): Promise<WorkspaceFileWrite>',
+        description: 'Replace one workspace file\'s text, under the Session\'s own sandbox mode.\n\nThe write is GUARDED twice: the caller\'s version must still be the file\'s version (so a file the Agent rewrote under the editor is never silently overwritten), and the Session\'s sandbox mode must allow the write at all. The target stays inside the Session\'s workspace root — reading may reach beyond it, editing may not.',
+        parameters: [{ name: 'workspaceFileScope', description: 'header-derived workspace root for the Session identity on the wire.' }, { name: 'path', description: 'target path, absolute or relative to the workspace root.' }, { name: 'content', description: 'the complete new file content.' }, { name: 'options', description: 'the write\'s options; the version guard travels here.' }, { name: 'signal', description: 'caller cancellation.' }],
+        returns: 'the write outcome: the file\'s new version, its size, and the before/after diff basis.',
+        throws: ['RemoteError when the sandbox forbids the write, the version is stale, or the path is not a file.'],
       },
     ],
   },
@@ -4614,7 +4649,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentBackendCatalog',
-    declaration: 'export interface AgentBackendCatalog {\n    readonly backends: readonly AgentBackendRow[];\n}',
+    declaration: 'export interface AgentBackendCatalog {\n    readonly backends: readonly AgentBackendRow[];\n    readonly current?: string;\n}',
   },
   {
     name: 'AgentBackendModelRouting',
@@ -4622,11 +4657,19 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'AgentBackendRow',
-    declaration: 'export interface AgentBackendRow {\n    readonly id: \'dsh\' | \'pi\' | \'zcode\';\n    readonly name: string;\n    readonly version: string;\n    readonly source: string;\n    readonly availability: AgentBackendAvailability;\n    readonly reason?: string;\n    readonly capabilities: AgentBackendCapabilities;\n}',
+    declaration: 'export interface AgentBackendRow {\n    readonly id: \'dsh\' | \'pi\' | \'zcode\' | \'codex\';\n    readonly name: string;\n    readonly command?: string;\n    readonly configured?: boolean;\n    readonly version: string;\n    readonly source: string;\n    readonly availability: AgentBackendAvailability;\n    readonly reason?: string;\n    readonly capabilities: AgentBackendCapabilities;\n}',
   },
   {
     name: 'AgentCancelCause',
     declaration: 'export type AgentCancelCause = {\n    readonly kind: \'user\';\n} | {\n    readonly kind: \'parent\';\n} | {\n    readonly kind: \'hook\';\n    readonly reason: string;\n} | {\n    readonly kind: \'disposed\';\n};',
+  },
+  {
+    name: 'AgentDriver',
+    declaration: 'export interface AgentDriver extends Agent {\n    readonly scope: Scope;\n}',
+  },
+  {
+    name: 'AgentDriverFactory',
+    declaration: 'export type AgentDriverFactory = (loopCtx: Context, id: SessionId, options: AgentOptions, session: Session) => AgentDriver;',
   },
   {
     name: 'AgentFactory',
@@ -4893,12 +4936,16 @@ export const TYPE_API: readonly TypeApiEntry[] = [
     declaration: 'export type BrowserUseProviderName = Branded<\'BrowserUseProviderName\'>;',
   },
   {
+    name: 'BuiltinAgentBackendId',
+    declaration: 'export type BuiltinAgentBackendId = \'dsh\' | \'pi\' | \'zcode\' | \'codex\';',
+  },
+  {
     name: 'BuiltinAgentBackendProbe',
-    declaration: 'export interface BuiltinAgentBackendProbe {\n    readonly version: string;\n    readonly source: string;\n    readonly compatible: boolean;\n    readonly reason?: string;\n}',
+    declaration: 'export interface BuiltinAgentBackendProbe {\n    readonly command?: string;\n    readonly configured?: boolean;\n    readonly version: string;\n    readonly source: string;\n    readonly installed: boolean;\n    readonly compatible: boolean;\n    readonly reason?: string;\n}',
   },
   {
     name: 'BuiltinAgentBackendProvider',
-    declaration: 'export interface BuiltinAgentBackendProvider {\n    readonly id: \'pi\' | \'zcode\';\n    describe(): BuiltinAgentBackendProbe;\n}',
+    declaration: 'export interface BuiltinAgentBackendProvider {\n    readonly id: \'pi\' | \'zcode\' | \'codex\';\n    describe(): BuiltinAgentBackendProbe;\n}',
   },
   {
     name: 'BundleInfo',
@@ -5170,7 +5217,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'CreateAgentOptions',
-    declaration: 'export interface CreateAgentOptions {\n    readonly sessionId: SessionId;\n    readonly parentAgent?: Agent;\n    readonly meta?: {\n        readonly cwd?: string;\n        readonly parentSession?: SessionId;\n        readonly isSeeded?: boolean;\n        readonly origin?: \'subagent\';\n        readonly delegationDepth?: number;\n        readonly agentPreset?: string;\n    };\n    readonly inheritedEventCount?: SessionLogOffset;\n    readonly seed?: readonly SessionEvent[];\n    readonly agentOptions?: AgentOptions;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
+    declaration: 'export interface CreateAgentOptions {\n    readonly sessionId: SessionId;\n    readonly parentAgent?: Agent;\n    readonly meta?: {\n        readonly cwd?: string;\n        readonly parentSession?: SessionId;\n        readonly isSeeded?: boolean;\n        readonly origin?: \'subagent\';\n        readonly delegationDepth?: number;\n        readonly agentPreset?: string;\n    };\n    readonly inheritedEventCount?: SessionLogOffset;\n    readonly seed?: readonly SessionEvent[];\n    readonly agentOptions?: AgentOptions;\n    readonly driver?: AgentDriverFactory;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
   },
   {
     name: 'CreateGoalRequest',
@@ -6582,7 +6629,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ResumeAgentOptions',
-    declaration: 'export interface ResumeAgentOptions {\n    readonly resumeSessionId: SessionId;\n    readonly parentAgent?: Agent;\n    readonly agentOptions?: AgentOptions;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
+    declaration: 'export interface ResumeAgentOptions {\n    readonly resumeSessionId: SessionId;\n    readonly parentAgent?: Agent;\n    readonly agentOptions?: AgentOptions;\n    readonly driver?: AgentDriverFactory;\n    readonly signal?: AbortSignal;\n    readonly setup?: AgentSetup;\n}',
   },
   {
     name: 'ResumeTeammateRequest',
@@ -6707,6 +6754,10 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ScheduleUpdateResult',
     declaration: 'export type ScheduleUpdateResult = {\n    readonly id: ScheduleId;\n    readonly updated: boolean;\n    readonly record: ScheduleRecord;\n} | ScheduleUpdateMiss | ScheduleToolError;',
+  },
+  {
+    name: 'Scope',
+    declaration: 'export interface Scope {\n    ctx: Context;\n    rawDispose: () => Promise<void> | void;\n    dispose(): Promise<void>;\n}',
   },
   {
     name: 'Scoped',
@@ -8555,6 +8606,14 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'WorkspaceFileWatchFrame',
     declaration: 'export type WorkspaceFileWatchFrame = {\n    readonly kind: \'ready\';\n} | {\n    readonly kind: \'change\';\n    readonly change: WorkspaceFileChange;\n};',
+  },
+  {
+    name: 'WorkspaceFileWrite',
+    declaration: 'export interface WorkspaceFileWrite extends WorkspaceFileStat {\n    readonly operation: \'create\' | \'update\';\n    readonly before: string | null;\n    readonly after: string;\n}',
+  },
+  {
+    name: 'WorkspaceFileWriteOptions',
+    declaration: 'export interface WorkspaceFileWriteOptions {\n    readonly expectedVersion?: string;\n}',
   },
   {
     name: 'WorkspaceFollowFrame',

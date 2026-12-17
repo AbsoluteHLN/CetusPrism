@@ -2,9 +2,9 @@
  * IDE workspace plugin, browser half: the coding surface that lives in the
  * layout's central panel.
  *
- * The IDE belongs to ONE Session. Its left column is that Session's project
+ * The IDE belongs to a PROJECT. Its left column is that project's
  * tree, its middle column is the file being read, and its right column is
- * that Session's assistant conversation — an explicitly bound second
+ * selected Session's assistant conversation — an explicitly bound second
  * occurrence of the shared Conversation content, independent of the
  * conversation frame the app shows in the central column.
  *
@@ -27,10 +27,15 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: pulls the sidebar's session-entry slots into this program.
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
+import { createElement, type ReactNode } from 'react'
+import type { PropsLocale, PropsRenderFactories, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import { IdeConversation } from './IdeAssistant.tsx'
 import { IdeSessionMenuItem, IdeSessionRowButton, type IdeEntryInjected } from './IdeSessionEntry.tsx'
 import { IdeWorkspace } from './IdeWorkspace.tsx'
+import type { IdeWorkspaceInjected } from './IdeWorkspace.tsx'
 import { createFilesPort } from './ide-files.ts'
+import { ideProjectKey } from './ide-model.ts'
 import { createIdeWorkspace, ideWorkspaceFace, type IIdeWorkspace } from './ide-workspace-service.ts'
 import { en, zh, type IdeKey } from './locales.ts'
 
@@ -130,9 +135,7 @@ export function apply(ctx: ClientContext): void {
   const workspace = createIdeWorkspace(createFilesPort(ctx.remote))
   ctx.provide('ide', workspace)
 
-  // The retained Session the assistant column shows. One reference at a time:
-  // binding another Session releases the previous one.
-  let reference: SessionReference | undefined
+  let retained: SessionReference | undefined
 
   // THE IDE OWNS THE FRAME. The application's own sidebar is collapsed while
   // the IDE is on screen — the IDE's tree, code and assistant are the whole
@@ -169,36 +172,48 @@ export function apply(ctx: ClientContext): void {
   }, 'ui-ide: sidebar collapse')
 
   const openInIde = (sessionId: SessionId): void => {
-    // The same Session again is not a new binding: re-retaining it would
-    // release the reference the IDE already holds and tear the Session scope
-    // down underneath a running agent.
-    if (workspace.store.getSnapshot().sessionId === sessionId) {
+    const current = workspace.store.getSnapshot()
+    const summary = ctx.sessions.list.getSnapshot().byId[sessionId]
+    if (current.sessionId === sessionId && ideProjectKey(current.root) === ideProjectKey(summary?.cwd)) {
       ctx.layout.selectPanel(PANEL_ID)
       syncSidebar()
       return
     }
-    const cwd = ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd
-    const title = ctx.sessions.list.getSnapshot().byId[sessionId]?.displayTitle
-    let retained: SessionReference
+    const cwd = summary?.cwd
+    const title = summary?.displayTitle
+    let next: SessionReference
     try {
-      retained = ctx.sessions.retain(sessionId, { source: 'ideWorkspace' })
+      next = ctx.sessions.retain(sessionId, { source: 'ideWorkspace' })
     } catch {
       // The Session is gone or cannot be opened; the panel keeps its current
       // binding rather than half-switching.
       return
     }
-    reference?.release()
-    reference = retained
-    workspace.bind(sessionId, cwd, retained, title)
+    const previous = retained
+    retained = next
+    workspace.bind(sessionId, cwd, next, title)
+    previous?.release()
     ctx.layout.selectPanel(PANEL_ID)
     syncSidebar()
   }
 
   ctx.effect(() => () => {
-    reference?.release()
-    reference = undefined
+    retained?.release()
+    retained = undefined
     workspace.unbind()
   }, 'ui-ide: retained session')
+
+  type ProjectWorkspaceProps = PropsRuntime<'main'>
+    & IdeWorkspaceInjected
+    & PropsRenderSlots<'ide.assistant'>
+    & PropsRenderFactories
+    & { readonly backToConversation: () => void }
+    & PropsLocale<'ide'>
+
+  function ProjectWorkspace(props: ProjectWorkspaceProps): ReactNode {
+    const sessions = props.useSessions((state: SessionListState) => state)
+    return createElement(IdeWorkspace, { ...props, options: { conversations: projectConversations(sessions), selectConversation: openInIde } })
+  }
 
   ctx.slots.inject('main', () => ctx.slots.register({
     name: 'main',
@@ -209,15 +224,23 @@ export function apply(ctx: ClientContext): void {
       ...ideWorkspaceFace(workspace),
       backToConversation: () => { ctx.layout.selectPanel(null) },
     }),
-  }, IdeWorkspace))
+  }, ProjectWorkspace))
+
+  function projectConversations(sessions: SessionListState) {
+    const root = workspace.store.getSnapshot().root
+    const normalize = (path: string): string => ideProjectKey(path) ?? ''
+    return Object.values(sessions.byId)
+      .filter(session => root !== undefined && session.cwd !== undefined && normalize(session.cwd) === normalize(root))
+      .map(session => ({ sessionId: session.id, title: session.displayTitle || session.id }))
+      .sort((left, right) => left.title.localeCompare(right.title))
+  }
 
   ctx.slots.inject('ide.assistant', () => ctx.slots.register({
     name: 'ide.assistant',
     locale: NS,
   }, IdeConversation))
 
-  // The entries are per Session: the IDE is about one Session's project and
-  // one Session's conversation.
+  // The entries are per Session: each entry opens that Session's project.
   const entryInjected = (): IdeEntryInjected => ({
     openInIde,
     label: () => t('menu.openIde'),

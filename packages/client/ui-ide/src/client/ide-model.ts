@@ -104,11 +104,27 @@ export const INITIAL_IDE_STATE: IdeWorkspaceState = {
 }
 
 /**
- * Bind the workspace to a Session: the tree and the tab strip are that
- * Session's project, so a different Session starts from scratch.
- *
- * Binding the same Session again keeps the tree and the open files — the
- * workspace survives being left and re-entered.
+ * Normalize one project root for identity comparisons.
+ * @param path - the project root to normalize.
+ * @returns a case-folded slash-separated path, or undefined when absent.
+ */
+export function ideProjectKey(path: string | undefined): string | undefined {
+  if (path === undefined) return undefined
+  return path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+/**
+ * Compare two project roots by their normalized path identity.
+ * @param left - the first project root.
+ * @param right - the second project root.
+ * @returns whether both names identify the same project.
+ */
+function sameProject(left: string | undefined, right: string | undefined): boolean {
+  return ideProjectKey(left) === ideProjectKey(right)
+}
+
+/**
+ * Bind one project conversation without discarding the project's open files.
  * @param state - the workspace before the binding.
  * @param sessionId - the Session to bind.
  * @param root - the Session's project root.
@@ -123,19 +139,25 @@ export function bindSession(
   reference: SessionReference | undefined,
   sessionTitle?: string,
 ): IdeWorkspaceState {
-  if (state.sessionId === sessionId) {
-    // The same Session again: the tree and the open files stay, but a title
-    // that arrived late must still reach the surface.
-    if (sessionTitle === undefined || sessionTitle === state.sessionTitle) return state
-    return { ...state, sessionTitle }
+  const sameRoot = sameProject(state.root, root)
+  if (state.sessionId === sessionId && sameRoot) {
+    const referenceChanged = reference !== undefined && reference !== state.reference
+    const titleChanged = sessionTitle !== undefined && sessionTitle !== state.sessionTitle
+    if (!referenceChanged && !titleChanged) return state
+    return {
+      ...state,
+      ...(referenceChanged ? { reference } : {}),
+      ...(titleChanged ? { sessionTitle } : {}),
+    }
   }
   return {
-    ...INITIAL_IDE_STATE,
+    ...(sameRoot ? state : INITIAL_IDE_STATE),
     sessionId,
     reference,
     root,
     sessionTitle,
-    levels: new Map(),
+    levels: sameRoot ? state.levels : new Map(),
+    listing: [],
   }
 }
 

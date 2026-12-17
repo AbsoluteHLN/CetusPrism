@@ -68,9 +68,14 @@ export interface IdleWatchdog {
   /** Stable signal aborted by upstream cancellation or this watchdog's timeout. */
   readonly signal: AbortSignal
   /**
-   * Await one iterator demand while the idle timer is armed.
+   * Await one iterator demand while the idle timer is armed. The deadline
+   * settles the demand even when the awaited work ignores its abort signal.
    * @param iterator - iterator whose next value represents provider progress.
    * @returns the iterator's next result.
+   * @throws The {@link TimeoutReason} of this watchdog when the idle interval
+   *   elapses first. The abandoned demand stays the caller's to release through
+   *   {@link IdleWatchdog.signal}; an async generator queues its own return
+   *   behind that demand, so callers must not await it.
    */
   next<T>(iterator: AsyncIterator<T>): Promise<IteratorResult<T>>
   /** Rearm an outstanding demand after transport activity that yields no iterator value; otherwise a no-op. */
@@ -134,6 +139,10 @@ export function idleWatchdog(
   const signal = upstream === undefined
     ? timeout.signal
     : AbortSignal.any([upstream, timeout.signal])
+  const reason = new TimeoutReason(code, timeoutMs)
+  const expired = new Promise<never>((_resolve, reject) => {
+    timeout.signal.addEventListener('abort', () => { reject(reason) }, { once: true })
+  })
   let timer: ReturnType<typeof setTimeout> | undefined
   let outstanding = false
   let disposed = false
@@ -141,7 +150,7 @@ export function idleWatchdog(
   const arm = (): void => {
     if (timer !== undefined) clearTimeout(timer)
     timer = setTimeout(() => {
-      timeout.abort(new TimeoutReason(code, timeoutMs))
+      timeout.abort(reason)
     }, timeoutMs)
   }
 
@@ -153,7 +162,7 @@ export function idleWatchdog(
       outstanding = true
       arm()
       try {
-        return await iterator.next()
+        return await Promise.race([iterator.next(), expired])
       } finally {
         clearTimeout(timer)
         timer = undefined

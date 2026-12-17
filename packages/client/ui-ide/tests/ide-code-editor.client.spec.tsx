@@ -1,105 +1,130 @@
 // @vitest-environment jsdom
 
-/**
- * The IDE's code surface: an editable source view.
- *
- * The surface owes the user three things a code view must get right: the text
- * does not wrap, the line numbers do not clip, and the file can be changed
- * and written back.
- */
-
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest'
-import { IdeCodeEditor, cursorPosition } from '../src/client/IdeCodeEditor.tsx'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { EditorSelection } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { IdeCodeEditor } from '../src/client/IdeCodeEditor.tsx'
 
 afterEach(cleanup)
 
-/**
- * Render the surface over one file.
- * @param overrides - the props to change.
- * @returns the spies the surface reports through.
- */
-function surface(overrides: {
-  content?: string
-  language?: string
-} = {}): {
-  onChange: Mock<(content: string) => void>
-  onSave: Mock<() => void>
-  onCursor: Mock<(line: number, column: number) => void>
+const getClientRects = Range.prototype.getClientRects
+beforeAll(() => {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+})
+afterAll(() => { Range.prototype.getClientRects = getClientRects })
+
+function surface(content = 'const a = 1\nconst b = 2\n'): {
+  onChange: ReturnType<typeof vi.fn<(content: string) => void>>
+  onSave: ReturnType<typeof vi.fn<() => void>>
+  onCursor: ReturnType<typeof vi.fn<(line: number, column: number) => void>>
+  rerender: (props: { content?: string; readOnly?: boolean; language?: string }) => void
 } {
   const onChange = vi.fn<(content: string) => void>()
   const onSave = vi.fn<() => void>()
   const onCursor = vi.fn<(line: number, column: number) => void>()
-  render(
+  const result = render(
     <IdeCodeEditor
-      content={overrides.content ?? 'const a = 1\nconst b = 2\n'}
-      language={overrides.language ?? ''}
+      content={content}
+      language="typescript"
       onChange={onChange}
       onSave={onSave}
       onCursor={onCursor}
-      ariaLabel="代码内容"
+      ariaLabel="Source"
     />,
   )
-  return { onChange, onSave, onCursor }
+  return {
+    onChange, onSave, onCursor,
+    rerender: props => result.rerender(
+      <IdeCodeEditor
+        content={props.content ?? content}
+        language={props.language ?? 'typescript'}
+        {...(props.readOnly === undefined ? {} : { readOnly: props.readOnly })}
+        onChange={onChange}
+        onSave={onSave}
+        onCursor={onCursor}
+        ariaLabel="Source"
+      />,
+    ),
+  }
 }
 
-describe('the caret position of the IDE code surface', () => {
-  it('is one-based on both axes', () => {
-    expect(cursorPosition('one\ntwo', 0)).toEqual({ line: 1, column: 1 })
-    expect(cursorPosition('one\ntwo', 3)).toEqual({ line: 1, column: 4 })
-    expect(cursorPosition('one\ntwo', 4)).toEqual({ line: 2, column: 1 })
-    expect(cursorPosition('one\ntwo', 7)).toEqual({ line: 2, column: 4 })
-  })
-
-  it('never walks past the text', () => {
-    expect(cursorPosition('one', 99)).toEqual({ line: 1, column: 4 })
-    expect(cursorPosition('one', -5)).toEqual({ line: 1, column: 1 })
-  })
-})
+function editor(): EditorView {
+  const element = document.querySelector('[data-ide-code-editor] .cm-editor')
+  if (!(element instanceof HTMLElement)) throw new Error('CodeMirror did not mount')
+  const view = EditorView.findFromDOM(element)
+  if (view === null) throw new Error('CodeMirror view is unavailable')
+  return view
+}
 
 describe('the IDE code surface', () => {
-  it('numbers every line of the file in the gutter', () => {
-    surface({ content: 'a\nb\nc' })
-
-    const numbers = document.querySelectorAll('[data-ide-gutter] span')
-    expect(numbers.length).toBe(3)
-    expect(numbers[0]?.textContent).toBe('1')
-    expect(numbers[2]?.textContent).toBe('3')
+  it('renders the document and numbered gutter through one editor', () => {
+    surface('a\nb\nc\n')
+    expect(editor().state.doc.toString()).toBe('a\nb\nc\n')
+    expect(editor().state.doc.lines).toBe(4)
+    const numbers = [...document.querySelectorAll('.cm-lineNumbers .cm-gutterElement')]
+    expect(numbers.some(element => element.textContent === '1')).toBe(true)
+    expect(numbers.some(element => element.textContent === '3')).toBe(true)
+    expect(document.querySelector('.cm-line')?.textContent).toBe('a')
   })
 
-  it('hands every edit to the owner', () => {
-    const { onChange } = surface({ content: 'a' })
-
-    fireEvent.change(screen.getByLabelText('代码内容'), { target: { value: 'ab' } })
-
+  it('hands each edit to the owner without recreating the editor', () => {
+    const { onChange } = surface('a')
+    const view = editor()
+    view.dispatch({ changes: { from: 1, insert: 'b' } })
     expect(onChange).toHaveBeenCalledWith('ab')
+    expect(editor()).toBe(view)
   })
 
-  it('saves on Ctrl+S and keeps the gesture from the browser', () => {
+  it('reports the actual selection head in one-based coordinates', () => {
+    const { onCursor } = surface('one\ntwo')
+    const view = editor()
+    view.dispatch({ selection: EditorSelection.cursor(4) })
+    expect(onCursor).toHaveBeenLastCalledWith(2, 1)
+    view.dispatch({ selection: EditorSelection.cursor(7) })
+    expect(onCursor).toHaveBeenLastCalledWith(2, 4)
+  })
+
+  it('saves on Ctrl+S and prevents the browser dialog', () => {
     const { onSave } = surface()
-
-    const handled = fireEvent.keyDown(screen.getByLabelText('代码内容'), { key: 's', ctrlKey: true })
-
+    const handled = fireEvent.keyDown(screen.getByLabelText('Source'), { key: 's', ctrlKey: true })
     expect(onSave).toHaveBeenCalledTimes(1)
-    // A preventDefault reports as a cancelled event.
     expect(handled).toBe(false)
   })
 
-  it('indents with Tab instead of leaving the surface', () => {
-    const { onChange } = surface({ content: 'ab' })
-
-    fireEvent.keyDown(screen.getByLabelText('代码内容'), { key: 'Tab' })
-
+  it('indents with Tab instead of moving focus', () => {
+    const { onChange } = surface('ab')
+    const view = editor()
+    view.dispatch({ selection: EditorSelection.range(0, 2) })
+    fireEvent.keyDown(screen.getByLabelText('Source'), { key: 'Tab' })
     expect(onChange).toHaveBeenCalledWith('  ab')
+    expect(view.state.selection.main.head).toBe(4)
   })
 
-  it('reports the caret position when the user moves it', () => {
-    const { onCursor } = surface({ content: 'one\ntwo' })
-    const code = screen.getByLabelText('代码内容') as HTMLTextAreaElement
-    code.setSelectionRange(4, 4)
+  it('accepts an external edit while preserving a bounded cursor', () => {
+    const { rerender } = surface('abcd')
+    const view = editor()
+    view.dispatch({ selection: EditorSelection.cursor(4) })
+    rerender({ content: 'a' })
+    expect(view.state.doc.toString()).toBe('a')
+    expect(view.state.selection.main.head).toBe(1)
+  })
 
-    fireEvent.click(code)
+  it('applies read-only mode without replacing the document', () => {
+    const { rerender } = surface('abc')
+    const view = editor()
+    rerender({ readOnly: true })
+    expect(view.state.readOnly).toBe(true)
+    expect(view.state.facet(EditorView.editable)).toBe(false)
+    rerender({ readOnly: false })
+    expect(view.state.readOnly).toBe(false)
+    expect(view.state.facet(EditorView.editable)).toBe(true)
+  })
 
-    expect(onCursor).toHaveBeenCalledWith(2, 1)
+  it('reconfigures language support when the file type changes', () => {
+    const { rerender } = surface('# Title')
+    rerender({ content: '# Title', language: 'markdown' })
+    expect(editor().state.doc.toString()).toBe('# Title')
+    expect(document.querySelector('[data-ide-code-editor] .cm-editor')).not.toBeNull()
   })
 })

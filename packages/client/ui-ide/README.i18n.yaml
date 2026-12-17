@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/client/ui-ide/README.md
 /:
-  en: edbac0e09f917b43
-  zh: 43c952e5d21535c4
+  en: 7c65aa7b376ec37e
+  zh: b8030e584d42940f
 /deepseek-ai-dsh-client-ui-ide:
-  en: 6f1838b4b46544af
-  zh: 8d5456f7b1904f6e
+  en: 479edfe936c08da7
+  zh: 0039f094c56bfaf4
 /deepseek-ai-dsh-client-ui-ide/summary:
   en: 9b80c4781ea56d04
-  zh: ee0071b556ad1e2d
+  zh: ce58abc9e5e4dfb3
 /deepseek-ai-dsh-client-ui-ide/table-of-contents:
   en: d152484eb41ac6b4
   zh: 70802d7655a64a99
@@ -18,20 +18,20 @@
   en: bbff250eba0f1b89
   zh: e21edbd9a16225c7
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-workspace-model:
-  en: eed2ed2968fd6525
-  zh: 4ac791fc09b9b517
+  en: a1ea4f6331daf0d1
+  zh: 53261d9b2e55ddb6
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-project-tree:
   en: 2f711e8e94fe330b
   zh: 20e29ec37fb53e2a
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-code-surface:
-  en: 9e4633c370fd4b51
-  zh: 385240716322b75c
+  en: 15a610759d867517
+  zh: b8cc338152c2595a
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-way-a-file-changes:
   en: b566e99ed06f5c65
   zh: d38df0bd5b57168f
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-surface:
-  en: fb284c26e2d07822
-  zh: 38fe0a9a9ba1a1cd
+  en: 05a3009812983dcb
+  zh: 3a348fe1f195a934
 /deepseek-ai-dsh-client-ui-ide/use-this-package/the-way-in:
   en: a0c0983e46016d46
   zh: 35c4a7df9a44785f
@@ -43,13 +43,13 @@
   zh: 03f1dc31bdfdca0c
 /deepseek-ai-dsh-client-ui-ide/understand-the-implementation/the-assistant-column:
   en: bb38ecaed4b15419
-  zh: 4993120f38946bcd
+  zh: 739270868358d08e
 /deepseek-ai-dsh-client-ui-ide/understand-the-implementation/the-skin:
-  en: d4448eb7118668be
-  zh: 4871679e93a3bf24
+  en: 51a6b4a3d879970c
+  zh: b24e385cf3cf0203
 /deepseek-ai-dsh-client-ui-ide/further-exploration:
-  en: 866c375ac04db4a7
-  zh: d8fe050ce214eb3c
+  en: 4e3fc9f5befb4395
+  zh: 1a5a099463b05669
 /deepseek-ai-dsh-client-ui-ide/model-experience:
   en: 8c52d967699a7176
   zh: 15e58b42aaf9aa2d

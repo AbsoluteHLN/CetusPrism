@@ -24,7 +24,7 @@ pnpm dsh --profile headless --patch apps/cli/config/examples/glm-harness/cordis.
 
 [覆盖配置](../../../apps/cli/config/examples/glm-harness/cordis.yml)使用已有插件，不改变 Agent、Session 或 LLM wire 接口。稳定指导通过正常系统消息进入日志，工具结果和提供商回放元数据走已有会话路径。本示例适用于 `headless`，不会更改 Web 组合。
 
-随发行版交付的 Web 组合已通过 `zcode-inspired` 提供等价的原生指导；参见 [Web 组合 README](../../../packages/bundle/web-app/README.zh.md)。它的 `standard` preset 仍是默认项，可选 preset 只对新会话生效，已有会话保留其记录的 preset。该 preset 不切换 provider 或模型，模型设置保持独立。
+随发行版交付的 Web 组合仍以 `standard` 为默认 preset；参见 [Web 组合 README](../../../packages/bundle/web-app/README.zh.md)。ZCode 仅作为内嵌执行底座提供，不再是人格 preset。已存储的 `zcode-inspired` 人格标识解析为 `standard`，不改写会话日志。Provider 与模型选择保持独立。
 
 后续启动时去掉 `--patch` 即停止应用该组合。已有会话和提供商凭据仍然保留。独立的内置智能体配置存储支持校验保存和单代回滚，但不回滚外部提供商状态。
 

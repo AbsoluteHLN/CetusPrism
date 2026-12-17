@@ -1,5 +1,5 @@
 ---
-description: "The IDE workspace surface: a session's project tree on the left, its code in the middle and its assistant conversation on the right."
+description: "The IDE workspace surface: a project tree on the left, its code in the middle and a switchable project conversation on the right."
 kind: "package-reference"
 ---
 
@@ -9,9 +9,9 @@ English | [中文](README.zh.md)
 
 The IDE workspace surface: a session's project tree on the left, the code being edited in the middle, and that same session's assistant conversation on the right — the coding front end of CetusPrism, in the application's own design language.
 
-The IDE belongs to ONE session. Its left column is that session's workspace, its middle column is the file being edited, and its right column is that session's conversation — a second, explicitly bound occurrence of the shared conversation content, independent of the conversation frame the app shows in the central column.
+The IDE belongs to a PROJECT. Its left column is that project's workspace, its middle column is the file being edited, and its right column shows the selected project conversation. A selector in the assistant header switches between conversations without discarding open files or unsaved edits.
 
-The surface carries its own identity: a title bar over the three columns names the IDE, the session it is bound to and the project it shows, and every column carries a header of its own, so the surface reads as a workbench rather than as a conversation page with three panes. The code column is an EDITOR: the file is the user's to change, and the changes go back to disk.
+The surface carries its own identity: a title bar over the three columns names the IDE and the project it shows, and every column carries a header of its own, so the surface reads as a workbench rather than as a conversation page with three panes. The code column is an EDITOR: the file is the user's to change, and the changes go back to disk.
 
 ## Summary
 
@@ -43,7 +43,7 @@ state = openFile(state, { path: '/project/a.ts', name: 'a.ts', language: 'typesc
 state = closeFile(state, '/project/a.ts')
 ```
 
-Binding another session starts the workspace over — the tree and the tab strip are that session's project. Binding the same session again keeps them, so the workspace survives being left and re-entered. Opening a file that is already open re-opens it rather than duplicating the tab, and closing the active tab hands the surface to its neighbour instead of leaving an empty pane.
+Binding another conversation in the same project keeps the tree and the tab strip; binding a different project starts over. Binding the same conversation again keeps them, so the workspace survives being left and re-entered. Opening a file that is already open re-opens it rather than duplicating the tab, and closing the active tab hands the surface to its neighbour instead of leaving an empty pane.
 
 ### The project tree
 
@@ -53,13 +53,15 @@ The tree FOLLOWS the workspace: every listed level is OBSERVED through the Host'
 
 ### The code surface
 
-The middle column is an EDITOR, not a picture of a file. `IdeCodeEditor` lays a transparent text area over a highlighted layer, so the browser keeps the caret, the selection and the undo stack, while the source behind it wears the same grammar the rest of the product uses. Three things a code view must get right, it gets right:
+The middle column is an EDITOR, not a picture of a file. `IdeCodeEditor` uses CodeMirror for the document, caret, selection, undo stack, line numbers and syntax parsing. One viewport owns these measurements, so font loading and scrollbar changes cannot move the caret away from its text.
 
 - The text does not WRAP. A source line is a line; a narrow column scrolls sideways instead of breaking a word in half.
-- The line numbers do not clip. The gutter is a column of its own, wide enough for the file's own line count, and it scrolls with the text.
+- The line numbers do not clip. CodeMirror's gutter measures the document's line count and scrolls with the text.
 - The code fills the column. There is no floating card inside the pane and no margin around the text: the pane IS the code.
 
 Ctrl+S (Cmd+S) writes the file back, and Tab inserts two spaces instead of leaving the surface. The caret's line and column are reported to the status bar, which sits under the code it describes.
+
+The center column also previews markdown and sandboxed HTML. Images, PDF, video and audio open through binary reads and native browser media elements. Additional browser-supported suffixes include AVIF, TIFF, Matroska, AVI, WMV and Opus. Known binary formats such as archives, Office documents and executables show an unsupported-preview message instead of being decoded as text.
 
 ### The way a file changes
 
@@ -69,7 +71,7 @@ An edit makes the file DIRTY: its tab carries a dot, and the column offers a sav
 
 `IdeWorkspace` renders the three columns from the workspace service: the project tree on the left, the tab strip and the editor in the middle, the assistant column on the right. It is a controlled component: it reads the state from the store it is handed and calls back with the verbs, so the same surface serves the web client, the desktop shell and the tests.
 
-Above the columns sits the title bar: the IDE's mark, the bound session's title, the project root as breadcrumb steps, and the two verbs that leave the surface — refresh and back to the conversation. Under it, `IdePaneHeader` gives each column the same header shape: an icon, the column's name, and the detail that column knows best — the project root, the open file's language, the session's title.
+Above the columns sits the title bar: the IDE's mark, the project root as breadcrumb steps, and the two verbs that leave the surface — refresh and back to the conversation. Under it, `IdePaneHeader` gives each column the same header shape: an icon, the column's name, and the detail that column knows best — the project root, the open file's language, the selected project conversation. The assistant header's selector switches conversations without replacing the project workspace.
 
 The path is a crumb RUN, not a string to squeeze: every step keeps its own width, and when the title bar no longer has room for it the middle steps fold into a single `…` crumb, so the project name — the last step — stays readable instead of collapsing into single letters.
 
@@ -113,14 +115,14 @@ The column hosts that conversation in a flex box of its own height, the way the 
 
 The surface wears the application's own token layer (`--dsw-*`), so it follows the active theme — light or dark, Folio or the classic palette — without a second set of colours of its own. The geometry is the soft one: 4px controls, 6px cards, hairline separators instead of shadows, and a single accent for the things that are actually current.
 
-More than the tokens, the SHAPES come from the product too, so the IDE reads as a panel of CetusPrism rather than as a second product wearing a code editor's skin. Its title bar is the conversation header's geometry: one row at the 20/28px side padding, a 0.5px l3 rule under it, the session title as the current crumb and the project path as its ancestor crumbs, separated by `/`. Its column headers are section labels — 13px secondary text, a 14px outline glyph, ghost icon buttons — with no band behind them and no rule under them. Its tab strip is the conversation's view tabs: 13px/500, tertiary, the active one business-primary under a 2px bar. Its file tree rows are the Sidebar's rows: radius-md and the interactive hover fill, for the hovered row and the current one alike. Its status bar is the composer's metric row: flat, 12px, tertiary.
+More than the tokens, the SHAPES come from the product too, so the IDE reads as a panel of CetusPrism rather than as a second product wearing a code editor's skin. Its title bar is the conversation header's geometry: one row at the 20/28px side padding and a 0.5px l3 rule under it, with the project path as breadcrumb steps. Its column headers are section labels — 13px secondary text, a 14px outline glyph, ghost icon buttons — with no band behind them and no rule under them. Its tab strip is the conversation's view tabs: 13px/500, tertiary, the active one business-primary under a 2px bar. Its file tree rows are the Sidebar's rows: radius-md and the interactive hover fill, for the hovered row and the current one alike. Its status bar is the composer's metric row: flat, 12px, tertiary.
 
 <a id="further-exploration"></a>
 ## Further Exploration
 
 - `packages/client/ui-layout` — the central panel this surface mounts into.
 - `packages/client/ui-conversation` — the shared conversation content the assistant column renders.
-- `packages/client/ui-primitives` — the shared highlighter the code surface draws its grammar with.
+- `@codemirror/view` and `@codemirror/language` — the editor viewport, syntax parsing and highlight style.
 - `packages/api/workspace-files` — the Remote namespace the tree and the code read and write through.
 
 <a id="model-experience"></a>

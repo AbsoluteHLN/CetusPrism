@@ -30,6 +30,7 @@ import {
   editFile,
   expandDirectory,
   INITIAL_IDE_STATE,
+  ideProjectKey,
   markConflict,
   markSaved,
   markSaving,
@@ -118,7 +119,7 @@ function mediaUrlFromBytes(data: Uint8Array, mime: string): string {
  * @returns the key: `/`-separated and case-folded.
  */
 function pathKey(path: string): string {
-  return path.replace(/\\/g, '/').toLowerCase()
+  return ideProjectKey(path) ?? ''
 }
 
 /**
@@ -267,6 +268,7 @@ export function createIdeWorkspace(files?: IdeFilesPort): IIdeWorkspace {
         truncated: result.truncated,
         ...(result.version !== undefined ? { version: result.version } : {}),
         viewKind,
+        loading: false,
       }))
     }
     const settleError = (error: unknown): void => {
@@ -279,6 +281,7 @@ export function createIdeWorkspace(files?: IdeFilesPort): IIdeWorkspace {
         content: '',
         viewKind,
         error: messageOf(error),
+        loading: false,
       }))
     }
     if (ideViewUsesTextRead(viewKind)) {
@@ -301,6 +304,7 @@ export function createIdeWorkspace(files?: IdeFilesPort): IIdeWorkspace {
         version: result.version,
         viewKind,
         mediaUrl: mediaUrlFromBytes(result.data, result.mime),
+        loading: false,
       }))
     }).catch(settleError)
   }
@@ -308,18 +312,22 @@ export function createIdeWorkspace(files?: IdeFilesPort): IIdeWorkspace {
   return {
     store,
     bind(sessionId, root, reference, sessionTitle) {
+      const previous = store.getSnapshot()
+      const sameProject = pathKey(previous.root ?? '') === pathKey(root ?? '')
+      const sessionChanged = previous.sessionId !== sessionId
       abortAll()
-      // Leaving the watch for a re-bound Session keeps the tree honest while
-      // the workspace survives being left and re-entered; another Session's
-      // observations mean nothing here, so they end with the old binding.
-      if (store.getSnapshot().sessionId !== sessionId) stopWatches()
-      const state = store.getSnapshot()
+      if (!sameProject || sessionChanged) stopWatches()
+      const state = previous
       const bound = bindSession(state, sessionId, root, reference, sessionTitle)
       // Binding the same Session again keeps the tree, but the reference is a
       // new object: the store must hear about it, or the assistant column
       // would keep the released one.
       store.set(bound === state ? { ...state, reference } : bound)
       if (root !== undefined) loadLevel(root)
+      const watch = files?.watch
+      if (sameProject && sessionChanged && watch !== undefined) {
+        for (const path of state.levels.keys()) startWatch(watch, path, sessionId)
+      }
     },
     unbind() {
       abortAll()

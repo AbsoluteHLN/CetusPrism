@@ -10,7 +10,6 @@
   },
   "files": [],
   "include": [
-    "../apps/web/tests/zcode-preset.snapshot.ts",
     "../apps/web/tests/cetus-motion.e2e.ts",
     "../apps/web/tests/cetus-settings-navigation.e2e.ts",
     "../apps/web/tests/cetus-v4-contract.e2e.ts",

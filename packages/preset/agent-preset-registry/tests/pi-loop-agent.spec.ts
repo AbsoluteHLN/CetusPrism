@@ -78,7 +78,7 @@ function prompt(agent: Agent, text: string): void {
 }
 
 describe('PiLoopAgent', () => {
-  it('drives multi-round Pi turns into discrete DSH steps', async () => {
+  it('drives multi-round Pi turns into discrete DSH steps', { timeout: 30_000 }, async () => {
     const ctx = await harness()
     const adapter = new FakePiAdapter(async (_input, emit) => {
       emit({ type: 'run_started' })

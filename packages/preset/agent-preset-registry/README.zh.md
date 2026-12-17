@@ -17,11 +17,13 @@ v1.7.0-beta.1 通过导出的 `BuiltinAgentConfigStore` 与校验函数引入内
 
 底座负责 Agent 生命周期、请求调度和工具执行。它与 preset（负责提示词、工具组合和运行约束）、与模型（负责 provider、model 和 effort 路由）是彼此独立的维度。
 
-`AgentPresetRegistry.registerBackend()` 是外部运行时唯一的接入入口。适配器只需回答一次探测（版本、来源、CetusPrism 能否与之通信），CetusPrism 不为其保存任何凭据、私有配置或运行时文件。该探测契约就是注册表登记的 `BuiltinAgentBackendProvider`。`backends` 远程方法发布 `AgentBackendCatalog`，以 DSH 开头，列出每个底座的版本、可用状态与能力。DSH 始终存在且始终可用；Pi 与 ZCode 在适配器注册之前保持可见的「未配置」状态——它们无法启动会话的原因，正是 composer 需要说明的内容。
+`AgentPresetRegistry.registerBackend()` 是外部运行时唯一的接入入口。适配器只需回答一次探测（版本、来源、CetusPrism 能否与之通信），CetusPrism 不为其保存任何凭据或私有配置。该探测契约就是注册表登记的 `BuiltinAgentBackendProvider`。`backends` 远程方法发布 `AgentBackendCatalog`，以 DSH 开头，列出每个底座的版本、可用状态与能力。DSH、内嵌 Pi Core 与内嵌 ZCode Core 始终存在且可用。Pi Core 使用 `@earendil-works/pi-agent-core` 调度轮次；ZCode 使用官方 `AgentRuntime`、`executeTurn` 与工具调度器。两者都不运行 DSH 主模型/工具循环。三者的模型路由、工具授权与持久 Session 日志都由 CetusPrism 负责。
 
-Composer 的底座入口列出这三个底座。无法启动会话的底座会以 Host 发布的原因拒绝，而不是静默回退到 DSH。
+Composer 的底座入口列出这四个底座。无法启动会话的底座会以 Host 发布的原因拒绝，而不是静默回退到 DSH。
 
-`externalRuntimes` 指定各上游的可执行文件，供把运行时装在 PATH 之外的部署使用。该字段是 live 的：它由设置界面写入，变更无需重启即可生效——注册表会重建 provider 并重新探测新指名的可执行文件。目录同时发布该可执行文件以及部署是否指名了它，因此「运维指名了但并未安装」的运行时会被呈现为一个待补齐的缺口，而不是一个被隐藏的选项。未指名的运行时仍在 PATH 下按上游自带命令查找。
+`externalRuntimes.codex` 指定安装在 PATH 之外的 Codex 可执行文件。该字段是 live 的：它由设置界面写入，变更无需重启即可生效——注册表会重建 provider 并重新探测新指名的可执行文件。目录同时发布该可执行文件以及部署是否指名了它。Pi Core 与 ZCode Core 已内嵌，不读取外部可执行文件。
+
+ZCode 依赖解析到官方修订 `82a618d43999f50b22115cfba5d602ec2c6b9e8b`。源码与构建产物位于 `E:\dependency-cache\cetusprism\zcode-core\82a618d43999f50b22115cfba5d602ec2c6b9e8b`；仓库只保留 `vendor/zcode` 目录联接与包链接。在其他机器安装或打包前，必须提供该缓存或等价的包链接。
 
 ## 概述
 
@@ -73,7 +75,7 @@ Web 内置定义来自 `dsh-web-app` bundle。定义使用普通插件行；注�
 
 preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔离 realm。条目局部隔离不会沿 Agent 注册 scope 传播：组外的普通 Context 查找（包括 `agent.ctx`）仍选择 Host realm。`agentPresets.serviceFor()` 显式检查保留的组合，不改变普通服务查找。
 
-激活审计检查导入失败、缺失服务和向全局泄漏的服务。导入失败、激活失败和泄漏会拒绝挂载。等待 Host 服务的行保持挂载，每次读取和绑定都在 Host Loader 树结算后重新审计，因此启动顺序不决定结果。失败只禁用该定义的新绑定。会话日志保存 preset ID 和空白会话的切换记录；重启恢复使用该 ID 的当前定义，缺失时拒绝恢复。
+激活审计检查导入失败、缺失服务和向全局泄漏的服务。导入失败、激活失败和泄漏会拒绝挂载。等待 Host 服务的行保持挂载，每次读取和绑定都在 Host Loader 树结算后重新审计，因此启动顺序不决定结果。失败只禁用该定义的新绑定。会话日志保存 preset ID 和空白会话的切换记录；重启恢复使用该 ID 的当前定义，缺失时拒绝恢复。已退役的 `zcode-inspired` 人格标识为兼容性解析为 `standard`；它不是声明，不会出现在列表中，也不会改写已存储记录。
 
 `inspectCompositions()` 读取本注册表仍保留的全部代际；传入 Agent 上下文时只选择它绑定的精确代际，在此没有绑定时返回空列表。每个 `AgentPresetInspection` 包含 preset ID、纯数据形式的活动模块引用及解析基址，以及泄漏的服务名。检查器查询运行中的服务，而不是模块级挂载表；结果不包含 Loader 树或 fiber。这些记录定义在 [composition-inventory.ts](src/composition-inventory.ts) 中。
 
@@ -113,7 +115,7 @@ preset 的服务提供方及其消费方必须共享同一个 `cordis:group` 隔
 <a id="known-limitations-and-deferred-work"></a>
 
 - preset 不是安全沙箱：YAML 及插件可以执行 Host 代码。用户覆盖替换完整子插件列表，不自动合并内置列表的未来更新。进程退出后不保存旧代际的插件实现。
-- 会话级底座绑定已经存在：会话在创建时绑定 Host 当时选中的底座，把该绑定记入自己的日志，恢复时据此重建同一个驱动器。本包不提供的是运行时本身——Pi 与 ZCode 只被查找、不被下载，需要它们的部署自行从上游仓库安装，并在 `externalRuntimes` 中指明可执行文件。
+- 会话级底座绑定已经存在：会话在创建时绑定 Host 当时选中的底座，把该绑定记入自己的日志，恢复时据此重建同一个驱动器。Pi Core 与 ZCode Core 已内嵌；Codex 仍需要安装在 `externalRuntimes.codex` 指定的外部运行时。
 - 选中的运行时无法启动会话时，创建会被拒绝，而不是改跑原生循环：这个选择是为某个运行时做出的，换一个驱动器运行的会话并不是被选中的那个。
 
 <a id="dev-note"></a>

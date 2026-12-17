@@ -829,8 +829,13 @@ describe('remaining branches', () => {
     const before = session.getSnapshot()
     session.handleRunning(false) // already false: dedup branch
     expect(session.getSnapshot()).toBe(before)
-    session.handleRemoved()
+    session.handleRemoved(true)
     expect(session.getSnapshot().removed).toBe(true)
+    const notified = session.getSnapshot()
+    session.handleRemoved(true)
+    expect(session.getSnapshot()).toBe(notified)
+    session.handleRemoved(false)
+    expect(session.getSnapshot().removed).toBe(false)
   })
 
   it('drops live events while cold/error (no window upkeep)', async ({ mock, start }) => {

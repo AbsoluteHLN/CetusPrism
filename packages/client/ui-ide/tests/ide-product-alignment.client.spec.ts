@@ -44,9 +44,8 @@ describe('the IDE panel alignment with the product surface', () => {
       'border-bottom: 0.5px solid var(--dsw-alias-border-l3)',
       'background: transparent',
     ]))
-    // The session title is the CURRENT CRUMB: the app's own header weight and
-    // colour, not a bolder stand-in.
-    expect(declarationsFrom(css, '.titleSession')).toEqual(expect.arrayContaining([
+    // The project label is the current crumb, with the product header weight.
+    expect(declarationsFrom(css, '.titlePathLast')).toEqual(expect.arrayContaining([
       'font-weight: 500',
       'color: var(--dsw-alias-label-primary)',
     ]))
@@ -122,26 +121,29 @@ describe('the IDE panel alignment with the product surface', () => {
     expect(status).toContain('flex: none')
   })
 
-  it('lets the source fill its column instead of floating as a card', () => {
-    const surface = declarationsFrom(css, '.codeSurface')
-    expect(surface).toContain('position: relative')
-    expect(surface).toContain('overflow: hidden')
-    // The text does not wrap: a source line is a line.
-    expect(declarationsFrom(css, '.codeInput')).toEqual(expect.arrayContaining([
-      'white-space: pre',
-      'overflow: auto',
+  it('lets one editor own the source, caret, and scroll geometry', () => {
+    const surface = declarationsFrom(css, '.cmEditor')
+    expect(surface).toEqual(expect.arrayContaining([
+      'flex: 1',
+      'min-width: 0',
+      'min-height: 0',
+      'overflow: hidden',
     ]))
-    // No margin and no card around the source.
-    expect(declarationsFrom(css, '.codeLayer')).not.toContain('margin: 16px')
+    expect(css).toContain('.cmEditor :global(.cm-scroller)')
+    expect(css).toContain('.cmEditor :global(.cm-content)')
+    expect(css).toContain('.cmEditor :global(.cm-cursor)')
+    expect(css).not.toContain('.codeInput')
+    expect(css).not.toContain('.codeLayer')
   })
 
-  it('gives the gutter its own width, so a line number is never clipped', () => {
-    const gutter = declarationsFrom(css, '.gutter')
-    expect(gutter).toContain('flex: none')
-    expect(gutter).toContain('overflow: hidden')
-    // A fixed column, not a two-character box that cuts "11" down to "1".
-    expect(gutter.some(declaration => /^width: \d+px$/.test(declaration))).toBe(true)
-    expect(declarationsFrom(css, '.gutterLine')).toContain('text-align: end')
+  it('keeps line numbers inside the editor viewport', () => {
+    const gutter = declarationsFrom(css, '.cmEditor :global(.cm-gutters)')
+    expect(gutter).toEqual(expect.arrayContaining([
+      'border-inline-end: 0.5px solid var(--dsw-alias-border-l2)',
+      'background: var(--dsw-alias-bg-layer-1)',
+      'user-select: none',
+    ]))
+    expect(declarationsFrom(css, '.cmEditor :global(.cm-gutterElement)')).toContain('padding-inline: 8px')
   })
 
   it('scrolls the tab strip sideways instead of letting two tabs overlap', () => {

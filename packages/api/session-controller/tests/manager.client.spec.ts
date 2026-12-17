@@ -91,6 +91,22 @@ describe('SessionManager instances', () => {
     expect(manager.getListSnapshot().items[0]?.blank).toBe(true)
   })
 
+  it('clears a removed resident Session when the Host lists it again', async ({ mock, remote }) => {
+    const manager = makeManager(mock, remote)
+    onTestFinished(() => manager.dispose())
+    manager.handleSessionAdded(summary(S1, { blank: true }))
+    const session = manager.get(S1)
+    await session.prompt([{ type: 'text', text: 'first' }], 'queue')
+    manager.handleSessionRemoved(S1)
+    expect(session.getSnapshot().removed).toBe(true)
+
+    remote.session.list.mockResolvedValueOnce(ok({ items: [summary(S1, { blank: true })] }))
+    await manager.refreshList()
+
+    expect(session.getSnapshot().removed).toBe(false)
+    manager.drop(S1, session)
+  })
+
   it('retains running for an unlisted child with only a retained address', async ({ mock, remote }) => {
     const address: SubagentAddress = { parentSessionId: S1, childSessionId: S2, mode: 'continuable' }
     const manager = makeManager(mock, remote)

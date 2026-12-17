@@ -1,6 +1,6 @@
 /**
  * The IDE workspace surface: the project tree on the left, the code in the
- * middle and the bound Session's assistant conversation on the right.
+ * middle and a switchable project conversation on the right.
  *
  * The surface is CONTROLLED: it reads the workspace state from the store it
  * is handed and calls back with the verbs, so the same surface serves the web
@@ -14,9 +14,8 @@
  *
  * The surface carries its OWN title bar: opening the IDE replaces the
  * conversation frame, so the title bar is what says what is on screen — the
- * IDE, the Session it belongs to and the project it shows. It is built from
- * the application's own central-panel header (the session title as the
- * current crumb, the project path as its ancestors), so the IDE reads as a
+ * IDE and the project it shows. It is built from the application's own
+ * central-panel header with the project path as breadcrumb steps, so the IDE reads as a
  * panel of this product rather than as a second product. The columns then
  * read as columns, each with a section label of its own, and the two seams
  * between them can be dragged, because a workbench whose widths are welded
@@ -34,6 +33,7 @@
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   FileTypeIcon, IconChevronLeftOutlineRegular, IconCodeOutlineRegular,
   IconRefreshOutlineRegular,
@@ -76,8 +76,26 @@ export interface IdeWorkspaceInjected {
   readonly backToConversation: () => void
 }
 
+/** Project conversations offered by the IDE's internal session selector. */
+export interface IdeConversationChoice {
+  /** The durable Session identifier. */
+  readonly sessionId: SessionId
+  /** The Session's display title. */
+  readonly title: string
+}
+
+/** Session switching supplied by the plugin that owns retained references. */
+export interface IdeWorkspaceOptions {
+  /** Conversations belonging to this project. */
+  readonly conversations: readonly IdeConversationChoice[]
+  /** Switch the assistant column to a project conversation. */
+  readonly selectConversation: (sessionId: SessionId) => void
+}
+
 /** The surface's props: the workspace face the slot spreads in, plus the copy. */
 export interface IdeWorkspaceProps extends IdeWorkspaceInjected {
+  /** Conversations belonging to this project. */
+  readonly options?: IdeWorkspaceOptions
   /** The localized copy of the surface. */
   readonly t: (key: IdeKey) => string
   /** Render the declared assistant child slot. */
@@ -151,13 +169,20 @@ function relativePath(root: string | undefined, path: string): string {
 export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
   const {
     store, open, close, activate, toggleDirectory, setQuery, edit, save,
-    refresh, backToConversation, t, renderSlot, SessionProvider,
+    refresh, backToConversation, options, t, renderSlot, SessionProvider,
   } = props
   const state = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
     store.getSnapshot,
   )
+  const availableOptions = options ?? { conversations: [], selectConversation: () => {} }
+  const selectedConversation = state.sessionId === undefined
+    ? undefined
+    : availableOptions.conversations.find(choice => choice.sessionId === state.sessionId)
+  const conversations = selectedConversation === undefined && state.sessionTitle !== undefined
+    ? [...availableOptions.conversations, { sessionId: state.sessionId!, title: state.sessionTitle }]
+    : availableOptions.conversations
   const rows = useMemo(() => ideTreeRows(state), [state])
   const file = activeFile(state)
   const openPaths = useMemo(
@@ -174,8 +199,14 @@ export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
   const [pathFolded, setPathFolded] = useState(false)
   const surfaceRef = useRef<HTMLElement>(null)
   const crumbsRef = useRef<HTMLElement>(null)
-  const sessionRef = useRef<HTMLSpanElement>(null)
   const pathRef = useRef<HTMLSpanElement>(null)
+
+  useEffect(() => {
+    const root = document.querySelector<HTMLElement>('#root[data-hln-ui-root]')
+    if (root === null) return
+    root.dataset.ideActive = 'true'
+    return () => { root.dataset.ideActive = 'false' }
+  }, [])
 
   // The project path is a breadcrumb RUN, not a string to squeeze: every
   // segment keeps its own width, and the run folds its middle segments into
@@ -230,9 +261,8 @@ export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
         if (part.querySelector('[data-ide-path-sep]') !== null) natural += separatorWidth
       }
       natural += (Number.parseFloat(getComputedStyle(path).columnGap) || 0) * (parts.length - 1)
-      const session = sessionRef.current?.getBoundingClientRect().width ?? 0
       const gap = Number.parseFloat(getComputedStyle(crumbs).columnGap) || 0
-      setPathFolded(natural > crumbs.clientWidth - session - gap + 1)
+      setPathFolded(natural > crumbs.clientWidth - gap + 1)
     }
     measure()
     // A host without the observer (a test DOM) keeps the measured fold.
@@ -240,7 +270,7 @@ export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
     const observer = new ResizeObserver(measure)
     observer.observe(crumbs)
     return () => { observer.disconnect() }
-  }, [state.root, state.sessionTitle])
+  }, [state.root])
 
   const setFilesWidth = useCallback((filesWidth: number) => {
     setLayout(current => {
@@ -293,9 +323,6 @@ export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
           <span className={css.titleBrandName}>{t('title.ide')}</span>
         </span>
         <nav ref={crumbsRef} className={css.titleCrumbs} aria-label={t('title.project')}>
-          <span ref={sessionRef} className={css.titleSession} title={state.sessionTitle}>
-            {state.sessionTitle ?? t('empty.session')}
-          </span>
           {pathParts.length > 0 && (
             <span
               ref={pathRef}
@@ -501,6 +528,7 @@ export function IdeWorkspace(props: IdeWorkspaceProps): ReactNode {
       />
 
       <IdeAssistant
+        options={{ conversations, selectConversation: availableOptions.selectConversation }}
         reference={state.reference}
         sessionTitle={state.sessionTitle}
         collapsed={columns.assistantCollapsed}

@@ -44,8 +44,9 @@ export function registerClaimDecoration(editor: LexicalEditor, activeToken: () =
     if (text.length > token.length) {
       // Typing at the token boundary lands in the styled node; split the
       // overflow back out so only the token itself carries the color.
-      const [tokenNode] = node.splitText(token.length)
+      const [tokenNode, overflow] = node.splitText(token.length)
       if (tokenNode !== undefined && tokenNode.getStyle() !== TOKEN_STYLE) tokenNode.setStyle(TOKEN_STYLE)
+      overflow?.setStyle('')
       return
     }
     if (node.getStyle() !== TOKEN_STYLE) node.setStyle(TOKEN_STYLE)

@@ -116,6 +116,14 @@ The browser HTTP carrier service. Activation listens immediately. Route registra
 
 ```ts cordis-catalog
 /**
+ * Replace the revoked-serial denylist at runtime (e.g. after an operator
+ * revokes a device). Already-connected sockets are not retroactively
+ * dropped; the refusal applies from the next handshake.
+ * @param serials - hex serial numbers to refuse, replacing the current set.
+ */
+setRevokedSerials(serials: readonly string[]): void
+
+/**
  * Register a named route. Duplicate (kind, path) throws — route patterns are
  * a composition-level contract, so a collision is a misconfiguration.
  * @param route - kind, path, and the owning handler.

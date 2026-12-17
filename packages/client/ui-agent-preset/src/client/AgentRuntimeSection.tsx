@@ -1,10 +1,8 @@
 /**
  * The execution-backend settings section.
  *
- * Pi, ZCode, and Codex run the agent on their own official runtime; CetusPrism finds that
- * runtime on the PATH by default. An operator who installed the runtime
- * elsewhere names the executable here — this page is the one place the
- * deployment says which runtime it means.
+ * Pi and ZCode run embedded official runtimes. Codex runs an external
+ * executable, which an operator can name here when it is outside the PATH.
  *
  * Every runtime stays listed, including one that cannot start a session: the
  * reason it cannot is the thing to fix, so it is shown rather than hidden.
@@ -38,7 +36,7 @@ export type AgentRuntimeSectionProps =
  * @returns The row.
  */
 function RuntimeRow({
-  option, status, saving, onSave, t,
+  option, status, saving, onSave, t, embedded,
 }: {
   option: AgentRuntimeOption
   /** The one line under the runtime's name. */
@@ -46,6 +44,7 @@ function RuntimeRow({
   saving: boolean
   onSave: (id: AgentRuntimeId, command: string) => Promise<string | undefined>
   t: AgentRuntimeSectionProps['t']
+  embedded: boolean
 }) {
   // The draft holds what the operator typed; the host's answer fills it only
   // while the deployment names no executable of its own.
@@ -65,32 +64,36 @@ function RuntimeRow({
     {option.source?.startsWith('http') === true ? (
       <a className={css.cardLink} href={option.source} target="_blank" rel="noreferrer">{t('runtimeUpstreamLink')}</a>
     ) : null}
-    <div className={css.field}>
-      <label className={css.fieldLabel} htmlFor={`agent-runtime-${option.id}`}>{t('runtimeCommandLabel')}</label>
-      <Input
-        id={`agent-runtime-${option.id}`}
-        className={css.input}
-        value={draft}
-        placeholder={option.command}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(event) => { setDraft(event.target.value) }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter') return
-          event.preventDefault()
-          void onSave(option.id, draft)
-        }}
-      />
-      <p className={css.fieldHint}>{t('runtimeCommandHint', { command: option.command })}</p>
-    </div>
-    <div className={css.cardFoot}>
-      {option.configured ? <Button variant="ghost" className={css.footButton}
-        disabled={saving}
-        onClick={() => { void onSave(option.id, '') }}>{t('runtimeReset')}</Button> : null}
-      <Button variant="primary" className={css.footButton}
-        disabled={saving || !dirty}
-        onClick={() => { void onSave(option.id, draft) }}>{t('runtimeSave')}</Button>
-    </div>
+    {embedded
+      ? <p className={css.cardStatus}>{t('runtimeEmbeddedNote')}</p>
+      : <>
+        <div className={css.field}>
+          <label className={css.fieldLabel} htmlFor={`agent-runtime-${option.id}`}>{t('runtimeCommandLabel')}</label>
+          <Input
+            id={`agent-runtime-${option.id}`}
+            className={css.input}
+            value={draft}
+            placeholder={option.command}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => { setDraft(event.target.value) }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              void onSave(option.id, draft)
+            }}
+          />
+          <p className={css.fieldHint}>{t('runtimeCommandHint', { command: option.command })}</p>
+        </div>
+        <div className={css.cardFoot}>
+          {option.configured ? <Button variant="ghost" className={css.footButton}
+            disabled={saving}
+            onClick={() => { void onSave(option.id, '') }}>{t('runtimeReset')}</Button> : null}
+          <Button variant="primary" className={css.footButton}
+            disabled={saving || !dirty}
+            onClick={() => { void onSave(option.id, draft) }}>{t('runtimeSave')}</Button>
+        </div>
+      </>}
   </li>
 }
 
@@ -116,6 +119,7 @@ export function AgentRuntimeSection({ useAgentRuntime, load, save, t }: AgentRun
           saving={state.saving === option.id}
           onSave={save}
           t={t}
+          embedded={option.id !== 'codex'}
           status={option.availability === 'ready'
             ? `${t('backendVersion')}: ${option.version}`
             : option.reason ?? t('backendUnconfigured')}

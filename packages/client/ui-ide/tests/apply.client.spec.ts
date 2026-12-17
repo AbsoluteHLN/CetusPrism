@@ -12,7 +12,6 @@ import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 import { apply as applyLocale, inject as localeInject } from '@deepseek-ai/dsh-client-locale/client'
 import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
-import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { MainPanelId, PanelInfo } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { apply, inject, PANEL_ID } from '../src/client/index.ts'
@@ -22,7 +21,7 @@ import { IdeWorkspace } from '../src/client/IdeWorkspace.tsx'
 
 const Empty = () => null
 const SID = 'session-one' as SessionId
-const REFERENCE = { sessionId: SID, release: vi.fn() } as unknown as SessionReference
+const OTHER = 'session-two' as SessionId
 
 const MENU_ITEM = 'sidebar.workspaces.session.menu.item'
 const ROW_ACTION = 'sidebar.workspaces.session.row.action'
@@ -87,9 +86,12 @@ async function baseContext(): Promise<{
     openRightbar: vi.fn(),
     closeRightbar: vi.fn(),
   } as never)
-  const retain = vi.fn(() => REFERENCE)
+  const retain = vi.fn((sessionId: SessionId) => ({ sessionId, release: vi.fn() }))
   ctx.provide('sessions', {
-    list: createSnapshotStore({ byId: { [SID]: { id: SID, displayTitle: 'One', cwd: '/project', running: false, blank: false, updatedAt: 0, retainedBy: {} } } }),
+    list: createSnapshotStore({ byId: {
+      [SID]: { id: SID, displayTitle: 'One', cwd: '/project', running: false, blank: false, updatedAt: 0, retainedBy: {} },
+      [OTHER]: { id: OTHER, displayTitle: 'Two', cwd: '/PROJECT', running: false, blank: false, updatedAt: 0, retainedBy: {} },
+    } }),
     retain,
   } as never)
   const fiber = ctx.plugin({ inject: [...inject], apply })
@@ -121,7 +123,7 @@ describe('the IDE plugin', () => {
     try {
       const found = ctx.slots.entries('main')[0]!
       expect(found.options.key).toBe(PANEL_ID)
-      expect(found.component).toBe(IdeWorkspace)
+      expect(found.component).not.toBe(IdeWorkspace)
       expect(found.locale).toBe('ide')
       expect(found.children).toHaveProperty('ide.assistant')
     } finally {
@@ -179,6 +181,22 @@ describe('the IDE plugin', () => {
       // Re-retaining would release the reference the IDE already holds.
       expect(retain).toHaveBeenCalledTimes(1)
       expect(ctx.ide.store.getSnapshot().sessionId).toBe(SID)
+    } finally {
+      await disposePlugin()
+      releaseFrame()
+    }
+  })
+
+  it('releases the previous conversation reference after a project switch', async () => {
+    const { ctx, retain, releaseFrame, disposePlugin } = await baseContext()
+    try {
+      const open = faceOf(entry(ctx.slots, MENU_ITEM, ENTRY_ID)).openInIde
+      open(SID)
+      const first = retain.mock.results[0]?.value as { release: ReturnType<typeof vi.fn> }
+      open(OTHER)
+
+      expect(first.release).toHaveBeenCalledTimes(1)
+      expect(ctx.ide.store.getSnapshot().sessionId).toBe(OTHER)
     } finally {
       await disposePlugin()
       releaseFrame()

@@ -469,6 +469,24 @@ Host Remote file reads and workspace directory observations over the composed fi
  * @throws RemoteError when watching is unavailable or a directory is outside the workspace.
  */
 @Remote({ mode: 'stream' }) changes(workspaceFileScope: WorkspaceFileScope, path: string, signal: AbortSignal): AsyncIterable<WorkspaceFileWatchFrame>
+
+/**
+ * Replace one workspace file's text, under the Session's own sandbox mode.
+ *
+ * The write is GUARDED twice: the caller's version must still be the file's
+ * version (so a file the Agent rewrote under the editor is never silently
+ * overwritten), and the Session's sandbox mode must allow the write at all.
+ * The target stays inside the Session's workspace root — reading may reach
+ * beyond it, editing may not.
+ * @param workspaceFileScope - header-derived workspace root for the Session identity on the wire.
+ * @param path - target path, absolute or relative to the workspace root.
+ * @param content - the complete new file content.
+ * @param options - the write's options; the version guard travels here.
+ * @param signal - caller cancellation.
+ * @returns the write outcome: the file's new version, its size, and the before/after diff basis.
+ * @throws RemoteError when the sandbox forbids the write, the version is stale, or the path is not a file.
+ */
+@Remote async write( workspaceFileScope: WorkspaceFileScope, path: string, content: string, options: WorkspaceFileWriteOptions, signal: AbortSignal, ): Promise<WorkspaceFileWrite>
 ```
 
 Source: [`packages/api/workspace-files/src/index.ts`](../../packages/api/workspace-files/src/index.ts)

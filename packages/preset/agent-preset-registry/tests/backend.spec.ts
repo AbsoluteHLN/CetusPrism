@@ -11,17 +11,17 @@ describe('execution backend catalog', () => {
   it('exposes DSH, Pi, ZCode, and Codex as separate backends', () => {
     expect(builtinAgentBackendCatalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
     expect(builtinAgentBackendCatalog()[0]).toMatchObject({ id: 'dsh', availability: 'ready' })
-    expect(builtinAgentBackendCatalog()[1]).toMatchObject({ id: 'pi', availability: 'unconfigured' })
-    expect(builtinAgentBackendCatalog()[2]).toMatchObject({ id: 'zcode', availability: 'unconfigured' })
+    expect(builtinAgentBackendCatalog()[1]).toMatchObject({ id: 'pi', availability: 'ready', version: '1.3.0' })
+    expect(builtinAgentBackendCatalog()[2]).toMatchObject({ id: 'zcode', availability: 'ready', source: 'embedded-zcode-core' })
     expect(builtinAgentBackendCatalog()[3]).toMatchObject({ id: 'codex', availability: 'unconfigured' })
   })
 
   it('only marks an external backend ready after an explicit compatible probe', () => {
     const catalog = builtinAgentBackendCatalog({
-      zcode: { version: '3.16.2', source: 'external-runtime', installed: true, compatible: true },
+      codex: { version: '3.16.2', source: 'external-runtime', installed: true, compatible: true },
     })
-    expect(resolveBuiltinAgentBackend('zcode', catalog).version).toBe('3.16.2')
-    expect(() => resolveBuiltinAgentBackend('pi', catalog)).toThrow(BuiltinAgentBackendSelectionError)
+    expect(resolveBuiltinAgentBackend('codex', catalog).version).toBe('3.16.2')
+    expect(resolveBuiltinAgentBackend('pi', catalog).version).toBe('1.3.0')
   })
 
   it('keeps old configuration compatible and rejects unknown ids', () => {
@@ -33,34 +33,35 @@ describe('execution backend catalog', () => {
 
   it('reports an incompatible runtime instead of dropping the backend', () => {
     const catalog = builtinAgentBackendCatalog({
-      pi: { version: '1.3.0', source: 'external-runtime', installed: true, compatible: false, reason: 'protocol version 2 is not supported' },
+      codex: { version: '1.3.0', source: 'external-runtime', installed: true, compatible: false, reason: 'protocol version 2 is not supported' },
     })
-    const pi = catalog.find(backend => backend.id === 'pi')
-    expect(pi).toMatchObject({ availability: 'incompatible', reason: 'protocol version 2 is not supported' })
-    expect(() => resolveBuiltinAgentBackend('pi', catalog)).toThrow(BuiltinAgentBackendSelectionError)
+    const codex = catalog.find(backend => backend.id === 'codex')
+    expect(codex).toMatchObject({ availability: 'incompatible', reason: 'protocol version 2 is not supported' })
+    expect(() => resolveBuiltinAgentBackend('codex', catalog)).toThrow(BuiltinAgentBackendSelectionError)
   })
 })
 
 describe('execution backend registry', () => {
-  it('keeps an unregistered backend visible and unconfigured', () => {
+  it('keeps an unregistered external backend visible and unconfigured', () => {
     const registry = new BuiltinAgentBackendRegistry()
     expect(registry.catalog().map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
-    expect(registry.catalog().find(backend => backend.id === 'zcode')).toMatchObject({ availability: 'unconfigured' })
-    expect(() => registry.resolve('zcode')).toThrow(BuiltinAgentBackendSelectionError)
+    expect(registry.catalog().find(backend => backend.id === 'zcode')).toMatchObject({ availability: 'ready' })
+    expect(registry.catalog().find(backend => backend.id === 'codex')).toMatchObject({ availability: 'unconfigured' })
+    expect(() => registry.resolve('codex')).toThrow(BuiltinAgentBackendSelectionError)
   })
 
   it('marks a registered runtime ready and removes it again on dispose', () => {
     const registry = new BuiltinAgentBackendRegistry()
     const dispose = registry.register({
-      id: 'zcode',
+      id: 'codex',
       describe: () => ({ version: '3.16.2', source: 'external-runtime', installed: true, compatible: true }),
     })
-    expect(registry.resolve('zcode')).toMatchObject({ availability: 'ready', version: '3.16.2' })
+    expect(registry.resolve('codex')).toMatchObject({ availability: 'ready', version: '3.16.2' })
     expect(registry.wireCatalog().backends).toHaveLength(4)
 
     dispose()
-    expect(registry.catalog().find(backend => backend.id === 'zcode')).toMatchObject({ availability: 'unconfigured' })
-    expect(() => registry.resolve('zcode')).toThrow(BuiltinAgentBackendSelectionError)
+    expect(registry.catalog().find(backend => backend.id === 'codex')).toMatchObject({ availability: 'unconfigured' })
+    expect(() => registry.resolve('codex')).toThrow(BuiltinAgentBackendSelectionError)
   })
 
   it('keeps a later registration when an earlier disposer runs', () => {
@@ -76,29 +77,29 @@ describe('execution backend registry', () => {
     first()
     expect(registry.resolve('pi')).toMatchObject({ version: '1.3.0' })
     second()
-    expect(registry.catalog().find(backend => backend.id === 'pi')).toMatchObject({ availability: 'unconfigured' })
+    expect(registry.catalog().find(backend => backend.id === 'pi')).toMatchObject({ availability: 'ready', version: '1.3.0' })
   })
 
   it('reports a failing probe as an unusable backend rather than hiding it', () => {
     const registry = new BuiltinAgentBackendRegistry()
     registry.register({
-      id: 'zcode',
+      id: 'codex',
       describe: () => { throw new Error('runtime handshake failed') },
     })
-    const zcode = registry.catalog().find(backend => backend.id === 'zcode')
-    expect(zcode).toMatchObject({ availability: 'incompatible', reason: 'runtime handshake failed' })
-    expect(() => registry.resolve('zcode')).toThrow(BuiltinAgentBackendSelectionError)
+    const codex = registry.catalog().find(backend => backend.id === 'codex')
+    expect(codex).toMatchObject({ availability: 'incompatible', reason: 'runtime handshake failed' })
+    expect(() => registry.resolve('codex')).toThrow(BuiltinAgentBackendSelectionError)
   })
 
   it('keeps a runtime that is not installed unconfigured, not incompatible', () => {
     // The two are different facts: nothing is installed (the deployment offers
     // no choice), or a runtime is installed that this build cannot drive.
     const catalog = builtinAgentBackendCatalog({
-      pi: { version: 'unknown', source: 'external-runtime', installed: false, compatible: false, reason: 'Pi runtime is not installed (pi not found)' },
+      codex: { version: 'unknown', source: 'external-runtime', installed: false, compatible: false, reason: 'Codex runtime is not installed (codex not found)' },
     })
-    const pi = catalog.find(backend => backend.id === 'pi')
-    expect(pi).toMatchObject({ availability: 'unconfigured', reason: 'Pi runtime is not installed (pi not found)' })
-    expect(() => resolveBuiltinAgentBackend('pi', catalog)).toThrow(BuiltinAgentBackendSelectionError)
+    const codex = catalog.find(backend => backend.id === 'codex')
+    expect(codex).toMatchObject({ availability: 'unconfigured', reason: 'Codex runtime is not installed (codex not found)' })
+    expect(() => resolveBuiltinAgentBackend('codex', catalog)).toThrow(BuiltinAgentBackendSelectionError)
   })
 })
 
@@ -119,7 +120,7 @@ describe('the backend selection', () => {
 
   it('refuses a backend that cannot start and keeps the previous pick', () => {
     const registry = new BuiltinAgentBackendRegistry()
-    expect(() => registry.select('zcode')).toThrow(BuiltinAgentBackendSelectionError)
+    expect(() => registry.select('codex')).toThrow(BuiltinAgentBackendSelectionError)
     expect(registry.current()).toBe('dsh')
   })
 })

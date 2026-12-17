@@ -103,7 +103,7 @@ The library is built on one boundary: share the timing and classification, keep 
 
 ### Why an idle watchdog rearms
 
-`idleWatchdog` keeps one stable fused signal and arms the timer only while `next()` is outstanding; resolution disarms, later demand or `pulse()` rearms, disposal clears, and concurrent demand rejects. Only the transport observes the signal, so the provider's real read must listen to it — the DeepSeek and pi-ai adapters close their response body or SDK request on abort.
+`idleWatchdog` keeps one stable fused signal and arms the timer only while `next()` is outstanding; resolution disarms, later demand or `pulse()` rearms, disposal clears, and concurrent demand rejects. The deadline rejects an outstanding demand even when its iterator ignores the signal. The caller must release abandoned work through the signal and must not await an async generator's queued `return()`; the DeepSeek and pi-ai adapters close their response body or SDK request on abort and drain detached.
 
 </details>
 

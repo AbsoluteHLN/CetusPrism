@@ -13,13 +13,11 @@
  */
 
 import type { AgentDriverFactory } from '@deepseek-ai/dsh-agent'
-import { EXTERNAL_RUNTIME_UPSTREAMS, type ExternalRuntimeId } from './external-runtime.ts'
-import { PiRuntimeAdapter } from './external-runtime-pi.ts'
+import type { ExternalRuntimeId } from './external-runtime.ts'
 import { CodexRuntimeAdapter } from './external-runtime-codex.ts'
-import { ZCodeRuntimeAdapter } from './external-runtime-zcode.ts'
 import { createCodexLoopDriver } from './codex-loop-agent.ts'
-import { createPiLoopDriver } from './pi-loop-agent.ts'
-import { createZCodeLoopDriver } from './zcode-loop-agent.ts'
+import { createPiCoreDriver } from './pi-core-driver.ts'
+import { createZCodeCoreDriver } from './zcode-core-driver.ts'
 
 /** Construction options for one external backend's driver. */
 export interface ExternalBackendDriverOptions {
@@ -44,17 +42,16 @@ export function externalBackendDriver(
   id: ExternalRuntimeId,
   options: ExternalBackendDriverOptions = {},
 ): AgentDriverFactory {
-  const upstream = EXTERNAL_RUNTIME_UPSTREAMS[id]
   const shared = {
     ...(options.command === undefined ? {} : { command: options.command }),
     ...(options.version === undefined ? {} : { version: options.version }),
     ...(options.env === undefined ? {} : { env: options.env }),
   }
   if (id === 'pi') {
-    return createPiLoopDriver(new PiRuntimeAdapter({ ...shared, args: [...upstream.args] }))
+    return createPiCoreDriver()
   }
   if (id === 'zcode') {
-    return createZCodeLoopDriver(new ZCodeRuntimeAdapter({ ...shared, args: [...upstream.args] }))
+    return createZCodeCoreDriver()
   }
   return createCodexLoopDriver(new CodexRuntimeAdapter(shared))
 }

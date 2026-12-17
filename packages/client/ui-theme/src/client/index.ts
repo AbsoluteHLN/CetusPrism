@@ -515,6 +515,18 @@ export const inject = ['slots', 'locale', 'remote', 'configForms']
  * @param ctx - client cordis context.
  */
 export function apply(ctx: ClientContext): void {
+  const syncVisibility = (): void => {
+    const root = document.querySelector<HTMLElement>('#root[data-hln-ui-root]')
+    if (root !== null) root.dataset.documentHidden = String(document.hidden)
+  }
+  ctx.effect(() => {
+    if (typeof document === 'undefined') return () => {}
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+    }
+  }, 'ui-theme: background visibility')
   installThemeStyles(ctx)
   const host = ctx.configForms.get<ThemeSettings>(THEME_SETTINGS_NAMESPACE)
   const theme = new ThemeRuntime(ctx, host)

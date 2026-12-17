@@ -1,10 +1,9 @@
 /**
- * The IDE's right column: the assistant conversation of the bound Session.
+ * The IDE's right column: a switchable conversation belonging to the project.
  *
  * The column renders the SHARED Conversation content in its `embedded`
- * variant, under an explicit Session binding: the IDE is about one Session,
- * so the conversation beside the code is that Session's, not whatever the
- * sidebar happens to have selected.
+ * variant, under an explicit Session binding. Switching conversations keeps
+ * the project's files and remounts only the Session-scoped conversation.
  *
  * The conversation itself is not re-implemented here — the shared content
  * factory owns the message flow, the composer and the views; this column
@@ -17,6 +16,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
   PropsRenderFactories, PropsRenderSlots, PropsRuntime, SessionProviderComponent,
 } from '@deepseek-ai/dsh-client-ui-slots'
@@ -26,6 +26,13 @@ import css from './IdeWorkspace.module.css'
 
 /** The props of the assistant pane. */
 export interface IdeAssistantProps {
+  /** Conversations available inside this project. */
+  readonly options: {
+    /** The project's retained conversations. */
+    readonly conversations: readonly { readonly sessionId: SessionId; readonly title: string }[]
+    /** Switch to one of the project's conversations. */
+    readonly selectConversation: (sessionId: SessionId) => void
+  }
   /** The retained Session reference the column speaks for. */
   readonly reference: SessionReference | undefined
   /** The bound Session's display title, for the pane header. */
@@ -48,7 +55,7 @@ export interface IdeAssistantProps {
  * @returns the right column.
  */
 export function IdeAssistant(props: IdeAssistantProps): ReactNode {
-  const { reference, sessionTitle, collapsed, toggleCollapsed, renderSlot, SessionProvider, t } = props
+  const { reference, options, collapsed, toggleCollapsed, renderSlot, SessionProvider, t } = props
   if (collapsed) {
     return (
       <aside className={css.assistantPane} aria-label={t('assistant.aria')} data-ide-pane="assistant" data-collapsed="true">
@@ -68,7 +75,22 @@ export function IdeAssistant(props: IdeAssistantProps): ReactNode {
       <IdePaneHeader
         icon={<IconThinkOutlineRegular size={15} />}
         title={t('pane.assistant')}
-        detail={sessionTitle === undefined ? undefined : <span title={sessionTitle}>{sessionTitle}</span>}
+        detail={
+          <select
+            className={css.sessionSelect}
+            data-ide-session-select=""
+            aria-label={t('assistant.select')}
+            value={reference?.sessionId ?? ''}
+            disabled={options.conversations.length === 0}
+            title={t('assistant.select')}
+            onChange={(event) => { options.selectConversation(event.target.value as SessionId) }}
+          >
+            {options.conversations.length === 0 && <option value="">{t('assistant.select.empty')}</option>}
+            {options.conversations.map(choice => (
+              <option key={choice.sessionId} value={choice.sessionId}>{choice.title}</option>
+            ))}
+          </select>
+        }
         ariaLabel={t('pane.assistant.aria')}
         actions={
           <button
@@ -86,7 +108,7 @@ export function IdeAssistant(props: IdeAssistantProps): ReactNode {
         {reference === undefined
           ? <p className={css.assistantEmpty}>{t('assistant.empty')}</p>
           : (
-            <SessionProvider session={reference}>
+            <SessionProvider key={reference.sessionId} session={reference}>
               {renderSlot('ide.assistant', {})}
             </SessionProvider>
           )}

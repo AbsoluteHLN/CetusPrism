@@ -12,6 +12,7 @@ import './control-row-dom.ts'
 import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { $getRoot, $isElementNode, $isTextNode } from 'lexical'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { InputTriggerService } from '@deepseek-ai/dsh-client-ui-input-trigger/client'
@@ -313,6 +314,29 @@ describe('scenario: images ride an accepting command through the real pipeline',
     expect(b.envelopes).toEqual([{ attachments: 0 }])
     expect(b.serialize).not.toHaveBeenCalled()
     expect(b.release).not.toHaveBeenCalled()
+  })
+})
+
+describe('claimed token boundary', () => {
+  it('keeps native overflow text outside the token style', async () => {
+    const b = await bench()
+    b.type('/goal')
+    await vi.waitFor(() => { expect(b.controller.menu.getSnapshot().open).toBe(true) })
+    fireEvent.keyDown(b.textarea, { key: ' ', keyCode: 32 })
+    b.type('/goal 发布')
+    act(() => {
+      b.shell.editor.update(() => {
+        const paragraph = $getRoot().getFirstChild()
+        const token = $isElementNode(paragraph) ? paragraph.getFirstChild() : null
+        if (!$isTextNode(token)) throw new Error('missing token node')
+        token.setTextContent('/goal 立即')
+        token.select(8, 8)
+      }, { discrete: true })
+    })
+    expect(b.shell.snapshot.draft).toBe('/goal 立即发布')
+    expect(b.shell.snapshot.phase).toBe('claimed')
+    act(() => { b.shell.editor.update(() => {}, { discrete: true }) })
+    expect(b.view.container.querySelector('[data-lexical-text][style*="business-primary"]')?.textContent).toBe('/goal ')
   })
 })
 

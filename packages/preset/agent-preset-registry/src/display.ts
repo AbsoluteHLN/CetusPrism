@@ -1,11 +1,12 @@
 /**
  * Display resolution for roster presets, shared by every surface that renders
  * preset names: shipped presets resolve through locale dictionary keys, and
- * user-authored metadata is never translated. A pure fold with no imports, so
- * browser bundles inline it and the Host uses the same single home for which
- * shipped id carries which copy key.
+ * user-authored metadata is never translated. Retired shipped identities use
+ * their current declaration's copy.
  * @module @deepseek-ai/dsh-agent-preset-registry/display
  */
+
+import { canonicalPresetId } from './identity.ts'
 
 /** Dictionary keys carrying one shipped preset's display copy. */
 export type BuiltInPresetCopyKey =
@@ -13,7 +14,6 @@ export type BuiltInPresetCopyKey =
   | 'presetPtcName' | 'presetPtcDescription'
   | 'presetMinimalName' | 'presetMinimalDescription'
   | 'presetCordisName' | 'presetCordisDescription'
-  | 'presetZcodeName' | 'presetZcodeDescription'
 
 /** Preset roster fields needed to resolve display copy. */
 export interface PresetDisplaySource {
@@ -39,7 +39,6 @@ interface PresetLocaleKeys {
 }
 
 const BUILT_IN_PRESET_KEYS: Readonly<Partial<Record<string, PresetLocaleKeys>>> = {
-  'zcode-inspired': { name: 'presetZcodeName', description: 'presetZcodeDescription' },
   standard: { name: 'presetStandardName', description: 'presetStandardDescription' },
   ptc: { name: 'presetPtcName', description: 'presetPtcDescription' },
   minimal: { name: 'presetMinimalName', description: 'presetMinimalDescription' },
@@ -66,7 +65,9 @@ export function presetDisplayText(
   preset: PresetDisplaySource,
   t: (key: BuiltInPresetCopyKey) => string,
 ): PresetDisplayText {
-  const keys = isBuiltInPreset(preset) ? BUILT_IN_PRESET_KEYS[preset.id] : undefined
+  const id = canonicalPresetId(preset.id)
+  const canonical = id === preset.id ? preset : { ...preset, id }
+  const keys = isBuiltInPreset(canonical) ? BUILT_IN_PRESET_KEYS[id] : undefined
   if (keys !== undefined) return { name: t(keys.name), description: t(keys.description) }
   return {
     name: preset.name ?? preset.id,

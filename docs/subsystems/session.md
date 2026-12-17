@@ -827,8 +827,11 @@ inspect( sessionId: SessionId, signal?: AbortSignal, ): Promise<SessionInspectio
 @Remote('selectModel') selectModel(request: SessionSelectModelRequest): Promise<SessionSelectModelValue>
 
 /**
- * Select the first available account model after login when no provider API key is configured.
- * @returns after saving the first available model or retaining the existing default.
+ * Select the first available account model after login or when stored credentials resume.
+ * CetusPrism prefers the account route even when other providers have configured API keys.
+ * A saved default that already names a listed account model is kept with its own
+ * effort, so a later login does not undo the account model the user picked.
+ * @returns after saving the first available account model.
  */
 @Remote async initializeDefaultModel(): Promise<void>
 

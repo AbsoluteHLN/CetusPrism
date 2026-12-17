@@ -13,10 +13,10 @@ export function pdfTextRenderer(host: HTMLDivElement): RenderPdfText {
   return (page, viewport) => {
     let cancelled = false
     // PDF.js measures each text item against document styles; spans appended to a detached layer do not invalidate them.
-    const layer = new TextLayerBuilder({ pdfPage: page, onAppend: (div: HTMLDivElement) => {
+    const layer = new TextLayerBuilder({ pdfPage: page, onAppend: () => {
       // A cancellation after the text finishes but before this callback cannot stop the builder's continuation.
       if (cancelled) layer.cancel()
-      else host.append(div)
+      else host.append(container)
     } })
     const container = layer.div
     container.style.setProperty('--total-scale-factor', String(viewport.scale * viewport.userUnit))

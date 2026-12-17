@@ -1,8 +1,8 @@
 /**
  * Dedicated agent loop driver for the Pi external runtime.
  *
- * Pi executes as an external agent subprocess (`pi --mode rpc`) driving its
- * own model and tool turns. The turn bridging lives in
+ * Pi Core executes embedded scheduling while CetusPrism owns model routing,
+ * tool authorization, and Session writes. The turn bridging lives in
  * {@link BaseExternalAgentDriver}; this subclass contributes Pi's one
  * runtime-specific behavior: a running turn is steered live over Pi's RPC
  * channel (`steer` command) in addition to the scheduled inbox delivery.
@@ -26,8 +26,7 @@ export type PiAgentDriverOptions = PiLoopAgentOptions
 /**
  * Agent driver dedicated to Pi's independent loop.
  *
- * Manages the Pi subprocess lifecycle, drives its JSONL RPC protocol, and
- * projects multi-round message sequences into durable DSH session events.
+ * Projects multi-round scheduling into durable DSH session events.
  */
 export class PiLoopAgent extends BaseExternalAgentDriver<ExternalRuntimeAdapter> {
   constructor(

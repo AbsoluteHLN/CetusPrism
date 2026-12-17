@@ -366,15 +366,16 @@ export interface ExternalRuntimeCapabilities {
   /**
    * Whether tools execute in the HOST.
    *
-   * False means the runtime executes its own tools — the honest answer for
-   * both upstreams in their stdio mode, and the reason CetusPrism cannot
-   * promise its own permission chain for an external runtime.
+   * False means the runtime executes its own tools and CetusPrism cannot
+   * promise its permission chain for that runtime.
    */
   readonly hostSideToolExecution: boolean
 }
 
 /** The normalized events the host consumes from an external runtime. */
 export type ExternalRuntimeEvent =
+  | { readonly type: 'request_started'; readonly provider: string; readonly model: string; readonly system: string; readonly tools: readonly import('@deepseek-ai/dsh-llm').ToolSchema[]; readonly turn?: number; readonly step?: number }
+  | { readonly type: 'stream_chunk'; readonly chunk: import('@deepseek-ai/dsh-llm').StreamChunk; readonly turn?: number; readonly step?: number }
   | { readonly type: 'run_started' }
   | { readonly type: 'run_ended' }
   /**
@@ -386,11 +387,11 @@ export type ExternalRuntimeEvent =
    * turn as `completed` in the durable log.
    */
   | { readonly type: 'idle'; readonly aborted: boolean; readonly failure?: string }
-  | { readonly type: 'message_started'; readonly message: unknown }
+  | { readonly type: 'message_started'; readonly message: unknown; readonly turn?: number; readonly step?: number }
   | { readonly type: 'message_delta'; readonly delta: string; readonly kind: 'text' | 'thinking' }
   | { readonly type: 'message_finished'; readonly message: unknown }
-  | { readonly type: 'tool_started'; readonly toolCallId: string; readonly toolName: string; readonly args: unknown }
-  | { readonly type: 'tool_finished'; readonly toolCallId: string; readonly toolName: string; readonly result: unknown; readonly isError: boolean }
+  | { readonly type: 'tool_started'; readonly toolCallId: string; readonly toolName: string; readonly args: unknown; readonly turn?: number; readonly step?: number }
+  | { readonly type: 'tool_finished'; readonly toolCallId: string; readonly toolName: string; readonly result: unknown; readonly isError: boolean; readonly turn?: number; readonly step?: number }
   | { readonly type: 'state_changed'; readonly model?: { readonly provider: string; readonly modelId: string } }
   | { readonly type: 'notice'; readonly level: 'info' | 'warn' | 'error'; readonly message: string }
 

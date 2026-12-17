@@ -54,21 +54,21 @@ const AMBIENT_PRESETS = [
 ] as const
 
 const PRESET_ANIMATIONS: Record<(typeof PRESETS)[number], string> = {
-  'tensor-stream': 'hln-v35-bg-stream-glide',
-  'neural-dag': 'hln-v35-bg-dag-drift',
-  'fourier-harmonics': 'hln-v35-bg-harmonic-wave',
-  'procedural-matrix': 'hln-v35-bg-matrix-pan',
-  'simplex-contour': 'hln-v35-bg-stream-pulse',
-  'clock-bus': 'hln-v35-bg-bus-clock',
+  'tensor-stream': 'hln-cetus-ambient-drift',
+  'neural-dag': 'hln-cetus-ambient-breathe',
+  'fourier-harmonics': 'hln-cetus-ambient-breathe',
+  'procedural-matrix': 'hln-cetus-ambient-breathe',
+  'simplex-contour': 'hln-cetus-ambient-breathe',
+  'clock-bus': 'hln-cetus-ambient-breathe',
   'swiss-vector': 'none',
   quiet: 'none',
 }
 
 /** The second (pulse) layer each preset declares; presets without one stay static. */
 const PRESET_AFTER_ANIMATIONS: Record<(typeof PRESETS)[number], string> = {
-  'tensor-stream': 'hln-v35-bg-stream-pulse',
-  'neural-dag': 'hln-v35-bg-stream-pulse',
-  'fourier-harmonics': 'hln-v35-bg-stream-pulse',
+  'tensor-stream': 'none',
+  'neural-dag': 'none',
+  'fourier-harmonics': 'none',
   'procedural-matrix': 'none',
   'simplex-contour': 'none',
   'clock-bus': 'none',
@@ -253,9 +253,9 @@ function renderGeometry(samples: readonly GeometrySample[], draftGrew: boolean, 
     '# Cetus motion and composer geometry',
     '',
     '- Background presets: tensor-stream, neural-dag, fourier-harmonics, procedural-matrix, simplex-contour, clock-bus, swiss-vector, quiet.',
-    '- Root ::after stays painted; tensor-stream, neural-dag, and fourier-harmonics animate it with hln-v35-bg-stream-pulse, the other presets keep it static.',
+    '- Root ::after stays painted and static; each animated preset runs one composited ambient layer.',
     '- prefers-reduced-motion disables both root pseudo-element animations.',
-    '- tensor-stream runs hln-v35-bg-stream-glide for 16s with linear easing.',
+    '- tensor-stream runs hln-cetus-ambient-drift for 24s with linear easing.',
     '',
     '## Composer matrix',
     '',
@@ -320,10 +320,12 @@ describe('web e2e: Cetus background motion and composer fade', () => {
     }
 
     const band = normal.find(sample => sample.preset === 'tensor-stream')
-    expect(band?.animationDuration).toBe('16s')
+    expect(band?.animationDuration).toBe('24s')
     expect(band?.animationEasing).toBe('linear')
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect.poll(() => page.locator('#root').evaluate((root) =>
+      getComputedStyle(root, '::before').animationName)).toBe('none')
     for (const preset of PRESETS) {
       await setPreset(page, preset)
       const reduced = await page.locator('#root').evaluate((root) => {
@@ -365,7 +367,6 @@ describe('web e2e: Cetus background motion and composer fade', () => {
       }, preset)
       expect(sample.accepted, preset + ' is refused by the shim').toBe(true)
       expect(sample.stamped).toBe(preset)
-      // A static surface paints; it never animates.
       expect(sample.animationName).toBe('none')
       if (preset === 'quiet') {
         expect(sample.display).toBe('none')
@@ -374,6 +375,94 @@ describe('web e2e: Cetus background motion and composer fade', () => {
       }
     }
   }, 60_000)
+
+  it('pauses ambient motion while the document is hidden', async () => {
+    await setPreset(page, 'neural-dag')
+    await page.locator('#root').evaluate((root) => { root.dataset.documentHidden = 'true' })
+    await expect.poll(() => page.locator('#root').evaluate((root) =>
+      getComputedStyle(root, '::before').animationPlayState)).toBe('paused')
+    await page.locator('#root').evaluate((root) => { root.dataset.documentHidden = 'false' })
+    await expect.poll(() => page.locator('#root').evaluate((root) =>
+      getComputedStyle(root, '::before').animationPlayState)).toBe('running')
+  }, 30_000)
+
+  it('keeps sidebar actions clear of titles and input decoration aligned', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-cetus-sidebar-alignment'))
+    const workspaceRow = page.locator('[data-row-key^="workspace:"]').first()
+    await workspaceRow.waitFor({ state: 'visible' })
+    const workspaceGap = await workspaceRow.evaluate((row) => {
+      const title = row.querySelector<HTMLElement>('[class*="projectText"]')
+      const actions = row.querySelector<HTMLElement>('[class*="rowActions"]')
+      if (title === null || actions === null) throw new Error('workspace title or actions are missing')
+      return actions.getBoundingClientRect().left - title.getBoundingClientRect().right
+    })
+    expect(workspaceGap).toBeGreaterThanOrEqual(0)
+
+    const sessionRow = page.locator('[data-row-key^="session:"]').first()
+    await sessionRow.waitFor({ state: 'visible' })
+    await sessionRow.hover()
+    const sessionGap = await sessionRow.evaluate((row) => {
+      const title = row.querySelector<HTMLElement>('[class*="title"]')
+      const actions = row.querySelector<HTMLElement>('[class*="rowActions"]')
+      if (title === null || actions === null) throw new Error('session title or actions are missing')
+      return actions.getBoundingClientRect().left - title.getBoundingClientRect().right
+    })
+    expect(sessionGap).toBeGreaterThanOrEqual(0)
+
+    const search = page.getByRole('textbox', { name: 'Search session names', exact: true })
+    const input = await search.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const before = getComputedStyle(element, '::before')
+      const after = getComputedStyle(element, '::after')
+      return {
+        marginLeft: style.marginLeft,
+        borderLeft: style.borderLeftWidth,
+        before: before.content,
+        after: after.content,
+      }
+    })
+    expect(input).toEqual({ marginLeft: '0px', borderLeft: '0px', before: 'none', after: 'none' })
+
+    const readThemeColors = () => page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('[data-composer-card]')
+      const row = document.querySelector<HTMLElement>('[data-row-key]')
+      if (card === null || row === null) throw new Error('composer or sidebar row is missing')
+      return {
+        border: getComputedStyle(card).borderTopColor,
+        rail: getComputedStyle(row, '::before').backgroundColor,
+      }
+    })
+    await page.evaluate(() => {
+      const shim = Reflect.get(window, 'HLN') as { applyTheme: (id: string) => boolean }
+      if (!shim.applyTheme('singularity-cyan')) throw new Error('dark theme was refused')
+    })
+    await expect.poll(readThemeColors).toEqual({ border: 'rgb(0, 240, 255)', rail: 'rgb(0, 240, 255)' })
+    const darkColors = await readThemeColors()
+    await page.evaluate(() => {
+      const shim = Reflect.get(window, 'HLN') as { applyTheme: (id: string) => boolean }
+      if (!shim.applyTheme('alabaster-studio')) throw new Error('light theme was refused')
+    })
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('#root[data-hln-ui-root]')
+      return {
+        theme: root?.dataset.hlnTheme,
+        accent: getComputedStyle(root!).getPropertyValue('--hln-ui-accent').trim(),
+      }
+    }), { timeout: 10_000 }).toEqual({ theme: 'alabaster-studio', accent: '#2f4b7c' })
+    await expect.poll(readThemeColors).not.toEqual(darkColors)
+    await page.evaluate(() => {
+      const shim = Reflect.get(window, 'HLN') as { applyTheme: (id: string) => boolean }
+      if (!shim.applyTheme('singularity-cyan')) throw new Error('dark theme was refused')
+    })
+    await expect.poll(() => page.evaluate(() => {
+      const root = document.querySelector<HTMLElement>('#root[data-hln-ui-root]')
+      return {
+        theme: root?.dataset.hlnTheme,
+        accent: getComputedStyle(root!).getPropertyValue('--hln-ui-accent').trim(),
+      }
+    }), { timeout: 10_000 }).toEqual({ theme: 'singularity-cyan', accent: '#00f0ff' })
+    await expect.poll(readThemeColors).toEqual(darkColors)
+  }, 30_000)
 
   it('keeps the fade fixed and the final message readable across themes and viewport sizes', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-cetus-motion-composer'))

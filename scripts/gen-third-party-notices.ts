@@ -88,6 +88,10 @@ const OVERRIDES: Record<string, { license?: string; repo?: string }> = {
   // No repository field in the published manifest.
   'node-addon-require-builtin': { repo: 'https://www.npmjs.com/package/node-addon-require-builtin' },
   // No `license` field in the published manifest; the tarball's LICENSE.txt is the MIT text.
+  // Official ZCode workspace packages are private and omit metadata; the
+  // pinned source repository and its root LICENSE declare Apache-2.0.
+  '@zcode/core': { license: 'Apache-2.0', repo: 'https://github.com/zai-org/ZCode' },
+  '@zcode/contracts': { license: 'Apache-2.0', repo: 'https://github.com/zai-org/ZCode' },
 }
 
 /**

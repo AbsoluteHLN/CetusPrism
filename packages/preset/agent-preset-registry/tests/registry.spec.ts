@@ -87,6 +87,23 @@ describe('declarative preset revisions', () => {
     expect(await ctx.agentPresets.resolve()).toEqual({ id: 'standard' })
   })
 
+  it('resolves the retired ZCode persona id as Standard without offering it', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('standard'))
+    expect(await ctx.agentPresets.resolve('zcode-inspired')).toEqual({ id: 'standard' })
+    expect((await ctx.agentPresets.readDocument('zcode-inspired')).agentPreset).toBe('standard')
+    expect((await ctx.agentPresets.list()).map(row => row.id)).toEqual(['standard'])
+    const scope = createScope(ctx, {})
+    expect(await ctx.agentPresets.mount(scope.ctx, 'zcode-inspired')).toEqual({ id: 'standard' })
+    expect(ctx.agentPresets.composedPreset(scope.ctx)).toBe('standard')
+    await using lease = await ctx.agentPresets.acquireScope('zcode-inspired')
+    expect(lease.key).toBe(await currentKey(ctx))
+    const agent = await agentOn(ctx, 'legacy-zcode', 'zcode-inspired')
+    expect(await ctx.agentPresets.select(agent, 'zcode-inspired')).toBe('standard')
+    expect(ctx.sessionProjections.stateOf(agent.session, 'agentPreset')).toBe('standard')
+    await scope.dispose()
+  })
+
   it('rebinds a blank scope and preserves a child inheriting its former revision', async () => {
     const ctx = await setup()
     await declare(ctx, contribution('standard'))
@@ -375,15 +392,16 @@ describe('execution backends', () => {
     const catalog = ctx.agentPresets.remoteExportBackends()
     expect(catalog.backends.map(backend => backend.id)).toEqual(['dsh', 'pi', 'zcode', 'codex'])
     expect(catalog.backends[0]).toMatchObject({ availability: 'ready', version: 'native' })
-    expect(catalog.backends[1]).toMatchObject({ availability: 'unconfigured' })
+    expect(catalog.backends[1]).toMatchObject({ availability: 'ready' })
+    expect(catalog.backends[2]).toMatchObject({ availability: 'ready', source: 'embedded-zcode-core' })
   })
 
   it('names the executable it probes and marks a deployment-chosen one', async () => {
     const ctx = await setup()
     const catalog = ctx.agentPresets.remoteExportBackends().backends
-    // The harness pins both runtimes to a command that does not exist, so the
-    // deployment named them itself.
     expect(catalog.find(backend => backend.id === 'pi'))
+      .toMatchObject({ source: 'embedded-pi-core', availability: 'ready' })
+    expect(catalog.find(backend => backend.id === 'codex'))
       .toMatchObject({ command: 'cetusprism-no-such-runtime', configured: true, availability: 'unconfigured' })
     // The native backend runs no executable at all.
     expect(catalog.find(backend => backend.id === 'dsh')?.command).toBeUndefined()
@@ -393,47 +411,46 @@ describe('execution backends', () => {
     const ctx = await harness({ live: true })
     contexts.push(ctx)
     const live = liveRegistries.get(ctx)!
-    // Nothing named yet: the upstream's own command is what gets probed.
-    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'pi'))
-      .toMatchObject({ command: 'pi', configured: false })
-    await live.update({ externalRuntimes: { pi: 'cetusprism-no-such-runtime' } })
+    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'codex'))
+      .toMatchObject({ command: 'codex', configured: false })
+    await live.update({ externalRuntimes: { codex: 'cetusprism-no-such-runtime' } })
     // The named executable replaces it without a restart, and the catalog says
     // so: the deployment chose this one.
-    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'pi'))
+    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'codex'))
       .toMatchObject({ command: 'cetusprism-no-such-runtime', configured: true, availability: 'unconfigured' })
   })
 
   it('marks a registered runtime ready and releases it on dispose', async () => {
     const ctx = await setup()
     const dispose = ctx.agentPresets.registerBackend({
-      id: 'zcode',
+      id: 'codex',
       describe: () => ({ version: '3.16.2', source: 'external-runtime', installed: true, compatible: true }),
     })
-    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'zcode'))
+    expect(ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'codex'))
       .toMatchObject({ availability: 'ready', version: '3.16.2' })
     dispose()
     // Releasing the registration hands the backend back to the deployment's
     // own discovery, which finds no runtime on this machine.
-    const released = ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'zcode')
+    const released = ctx.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'codex')
     expect(released?.version).not.toBe('3.16.2')
     expect(released?.availability).toBe('unconfigured')
   })
 })
 describe('backend driver binding', () => {
   it('binds a driver factory only to a ready external backend', async () => {
-    // The harness pins both runtimes to commands that do not exist, so the
-    // probe reports them uninstalled and no driver may spawn them.
+    // Embedded runtimes need no executable; only an uninstalled external
+    // runtime lacks a driver factory.
     const ctx = await setup()
     expect(ctx.agentPresets.backendDriver('dsh')).toBeUndefined()
-    expect(ctx.agentPresets.backendDriver('pi')).toBeUndefined()
-    expect(ctx.agentPresets.backendDriver('zcode')).toBeUndefined()
+    expect(typeof ctx.agentPresets.backendDriver('pi')).toBe('function')
+    expect(typeof ctx.agentPresets.backendDriver('zcode')).toBe('function')
 
     // A command whose --version satisfies the floor makes the backend ready,
     // and the same deployment then binds its driver factory.
-    const ready = await harness({ externalRuntimes: { pi: process.execPath } })
+    const ready = await harness({ externalRuntimes: { codex: process.execPath } })
     contexts.push(ready)
     expect(ready.agentPresets.remoteExportBackends().backends.find(backend => backend.id === 'pi'))
       .toMatchObject({ availability: 'ready' })
-    expect(typeof ready.agentPresets.backendDriver('pi')).toBe('function')
+    expect(typeof ready.agentPresets.backendDriver('codex')).toBe('function')
   })
 })

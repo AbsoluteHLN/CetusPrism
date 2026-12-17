@@ -1,27 +1,29 @@
 /**
- * The IDE's code surface: an editable source view.
+ * The IDE's editable source surface.
  *
- * The surface is a TEXT AREA over a highlighted layer, not the product's
- * read-only code card: the file is the user's to edit, and the editor owes
- * them the three things a code surface must get right.
- *
- * - The text does not WRAP. A source line is a line; a narrow column scrolls
- *   sideways instead of breaking a word in half.
- * - The line numbers do not clip. The gutter is as wide as the file's own
- *   line count needs, and it scrolls with the text.
- * - The code fills the column. There is no floating card inside the pane and
- *   no margin around the text: the pane IS the code.
- *
- * The highlighted layer is the same grammar the rest of the product uses, and
- * it is drawn behind a transparent text area: the browser's own caret,
- * selection and undo stack stay in charge of the text.
+ * CodeMirror owns the document, caret, selection, scrolling, and language
+ * parsing. Keeping them in one viewport prevents separate highlight and input
+ * layers from drifting apart under font replacement or scrollbar layout.
  */
 
-import { useCallback, useLayoutEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { useCodeHighlighter } from '@deepseek-ai/dsh-client-ui-primitives'
-import css from './IdeWorkspace.module.css'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { EditorView, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view'
+import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
+import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { css } from '@codemirror/lang-css'
+import { html } from '@codemirror/lang-html'
+import { javascript } from '@codemirror/lang-javascript'
+import { json } from '@codemirror/lang-json'
+import { markdown } from '@codemirror/lang-markdown'
+import { python } from '@codemirror/lang-python'
+import { sql } from '@codemirror/lang-sql'
+import { xml } from '@codemirror/lang-xml'
+import { tags } from '@lezer/highlight'
+import styles from './IdeWorkspace.module.css'
 
-/** The props of the code surface. */
+/** Props for one source document. */
 export interface IdeCodeEditorProps {
   /** The file's text. */
   readonly content: string
@@ -33,131 +35,138 @@ export interface IdeCodeEditorProps {
   readonly onChange: (content: string) => void
   /** Write the file back to disk. */
   readonly onSave: () => void
-  /** The caret's position, for the status bar. */
+  /** Report the primary selection head. */
   readonly onCursor?: (line: number, column: number) => void
   /** The surface's accessible label. */
   readonly ariaLabel: string
 }
 
-/** Spaces one Tab inserts; the surface keeps the caret inside the text. */
-const INDENT = '  '
+const HIGHLIGHT = HighlightStyle.define([
+  { tag: tags.keyword, class: 'ideSyntaxKeyword' },
+  { tag: tags.string, class: 'ideSyntaxString' },
+  { tag: tags.number, class: 'ideSyntaxNumber' },
+  { tag: tags.comment, class: 'ideSyntaxComment' },
+  { tag: tags.function(tags.variableName), class: 'ideSyntaxFunction' },
+  { tag: tags.typeName, class: 'ideSyntaxType' },
+  { tag: tags.propertyName, class: 'ideSyntaxProperty' },
+  { tag: tags.tagName, class: 'ideSyntaxTag' },
+  { tag: tags.attributeName, class: 'ideSyntaxAttribute' },
+  { tag: tags.heading, class: 'ideSyntaxHeading' },
+])
 
-/**
- * The caret's line and column, 1-based on both axes.
- * @param text - the file's text.
- * @param offset - the caret's offset in the text.
- * @returns the line and the column.
- */
-export function cursorPosition(text: string, offset: number): { line: number; column: number } {
-  const clamped = Math.max(0, Math.min(offset, text.length))
-  const before = text.slice(0, clamped)
-  const lines = before.split('\n')
-  return { line: lines.length, column: (lines[lines.length - 1]?.length ?? 0) + 1 }
+const BASE: Extension = [
+  lineNumbers(),
+  history(),
+  drawSelection(),
+  dropCursor(),
+  EditorState.allowMultipleSelections.of(true),
+  highlightActiveLineGutter(),
+  highlightActiveLine(),
+  bracketMatching(),
+  closeBrackets(),
+  autocompletion(),
+  rectangularSelection(),
+  keymap.of([indentWithTab, ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap]),
+]
+
+function languageExtension(language: string): Extension {
+  switch (language) {
+    case 'typescript':
+    case 'javascript':
+    case 'jsx':
+    case 'tsx': return javascript({ jsx: true, typescript: language === 'typescript' || language === 'tsx' })
+    case 'json':
+    case 'jsonc': return json()
+    case 'css':
+    case 'scss':
+    case 'less': return css()
+    case 'html':
+    case 'vue':
+    case 'svelte': return html()
+    case 'xml':
+    case 'svg': return xml()
+    case 'markdown':
+    case 'mdx': return markdown()
+    case 'python': return python()
+    case 'sql': return sql()
+    default: return []
+  }
 }
 
 /**
- * Render the IDE's code surface.
- * @param props - the file's text, the language, and the edit/save verbs.
+ * Render one CodeMirror document.
+ * @param props - the source document and its edit/save callbacks.
  * @returns the editable code surface.
  */
 export function IdeCodeEditor(props: IdeCodeEditorProps): ReactNode {
   const { content, language, readOnly = false, onChange, onSave, onCursor, ariaLabel } = props
-  const highlight = useCodeHighlighter(language === '' ? undefined : language)
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const layerRef = useRef<HTMLPreElement>(null)
-  const gutterRef = useRef<HTMLDivElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const editability = useRef(new Compartment())
+  const latest = useRef({ content, onChange, onSave, onCursor, readOnly })
+  latest.current = { content, onChange, onSave, onCursor, readOnly }
 
-  const lines = useMemo(() => content.split('\n'), [content])
-  const highlighted = useMemo(() => highlight(content), [highlight, content])
+  useEffect(() => {
+    const container = host.current
+    if (container === null) return
+    const initial = latest.current
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: initial.content,
+        extensions: [
+          BASE,
+          syntaxHighlighting(HIGHLIGHT),
+          languageExtension(language),
+          EditorView.contentAttributes.of({ 'aria-label': ariaLabel }),
+          editability.current.of([
+            EditorView.editable.of(!initial.readOnly),
+            EditorState.readOnly.of(initial.readOnly),
+          ]),
+          EditorView.updateListener.of(update => {
+            if (update.docChanged) latest.current.onChange(update.state.doc.toString())
+            if (update.selectionSet || update.docChanged) {
+              const head = update.state.selection.main.head
+              const line = update.state.doc.lineAt(head)
+              latest.current.onCursor?.(line.number, head - line.from + 1)
+            }
+          }),
+          EditorView.domEventHandlers({
+            keydown(event: KeyboardEvent) {
+              if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+                event.preventDefault()
+                latest.current.onSave()
+                return true
+              }
+              return false
+            },
+          }),
+        ],
+      }),
+      parent: container,
+    })
+    const head = view.state.selection.main.head
+    const line = view.state.doc.lineAt(head)
+    latest.current.onCursor?.(line.number, head - line.from + 1)
+    return () => { view.destroy() }
+  }, [ariaLabel, language])
 
-  // The scroll offsets live in the DOM, not in state: a scroll must not
-  // re-render the file. The highlighted layer follows the text area's scroll,
-  // and the gutter follows its vertical half.
-  const syncScroll = useCallback(() => {
-    const input = inputRef.current
-    if (input === null) return
-    if (layerRef.current !== null) {
-      layerRef.current.style.transform = `translate(${-input.scrollLeft}px, ${-input.scrollTop}px)`
-    }
-    if (gutterRef.current !== null) {
-      gutterRef.current.style.transform = `translateY(${-input.scrollTop}px)`
-    }
-  }, [])
-
-  const reportCursor = useCallback(() => {
-    if (onCursor === undefined) return
-    const input = inputRef.current
-    if (input === null) return
-    const { line, column } = cursorPosition(input.value, input.selectionStart)
-    onCursor(line, column)
-  }, [onCursor])
-
-  const onKeyDown = useCallback((event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // Save is the editor's own gesture, and it must not reach the browser.
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-      event.preventDefault()
-      onSave()
-      return
-    }
-    // Tab indents instead of leaving the surface: a code surface that
-    // swallows the caret on Tab is unusable with a keyboard.
-    if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      event.preventDefault()
-      const input = event.currentTarget
-      const { selectionStart, selectionEnd } = input
-      const next = `${content.slice(0, selectionStart)}${INDENT}${content.slice(selectionEnd)}`
-      onChange(next)
-      // The caret lands after the inserted indent, once the value settles.
-      requestAnimationFrame(() => {
-        input.selectionStart = selectionStart + INDENT.length
-        input.selectionEnd = selectionStart + INDENT.length
+  useEffect(() => {
+    const container = host.current
+    if (container === null) return
+    const view = EditorView.findFromDOM(container)
+    if (view === null) return
+    const current = view.state.doc.toString()
+    if (current !== content) {
+      const cursor = view.state.selection.main.head
+      view.dispatch({
+        changes: { from: 0, to: current.length, insert: content },
+        selection: { anchor: Math.min(cursor, content.length) },
       })
     }
-  }, [content, onChange, onSave])
+    const effects = []
+    if (view.state.readOnly !== readOnly) effects.push(EditorState.readOnly.of(readOnly))
+    if (view.state.facet(EditorView.editable) !== !readOnly) effects.push(EditorView.editable.of(!readOnly))
+    if (effects.length > 0) view.dispatch({ effects: editability.current.reconfigure(effects) })
+  }, [content, readOnly])
 
-  const body = highlighted === undefined
-    ? lines.map((line, index) => (
-      <span key={index} className={css.codeLine}>{line}</span>
-    ))
-    : highlighted.map((line, index) => (
-      <span key={index} className={css.codeLine}>
-        {line.map((span, spanIndex) => <span key={spanIndex} style={span.style}>{span.text}</span>)}
-      </span>
-    ))
-
-  useLayoutEffect(() => {
-    syncScroll()
-  }, [content, syncScroll])
-
-  return (
-    <div className={css.codeEditor} data-ide-editor="">
-      <div className={css.gutter} aria-hidden="true" data-ide-gutter="">
-        <div className={css.gutterInner} ref={gutterRef}>
-          {lines.map((_, index) => (
-            <span key={index} className={css.gutterLine}>{index + 1}</span>
-          ))}
-        </div>
-      </div>
-      <div className={css.codeSurface}>
-        <pre className={css.codeLayer} ref={layerRef} aria-hidden="true" data-ide-code-layer=""><code>{body}</code></pre>
-        <textarea
-          ref={inputRef}
-          className={css.codeInput}
-          value={content}
-          readOnly={readOnly}
-          spellCheck={false}
-          autoCorrect="off"
-          autoCapitalize="off"
-          wrap="off"
-          aria-label={ariaLabel}
-          onChange={(event) => { onChange(event.target.value) }}
-          onScroll={syncScroll}
-          onSelect={reportCursor}
-          onKeyUp={reportCursor}
-          onClick={reportCursor}
-          onKeyDown={onKeyDown}
-        />
-      </div>
-    </div>
-  )
+  return <div ref={host} className={styles.cmEditor} data-ide-code-editor="" />
 }

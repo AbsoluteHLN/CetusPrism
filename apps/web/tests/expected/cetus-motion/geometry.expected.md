@@ -1,9 +1,9 @@
 # Cetus motion and composer geometry
 
 - Background presets: tensor-stream, neural-dag, fourier-harmonics, procedural-matrix, simplex-contour, clock-bus, swiss-vector, quiet.
-- Root ::after stays painted; tensor-stream, neural-dag, and fourier-harmonics animate it with hln-v35-bg-stream-pulse, the other presets keep it static.
+- Root ::after stays painted and static; each animated preset runs one composited ambient layer.
 - prefers-reduced-motion disables both root pseudo-element animations.
-- tensor-stream runs hln-v35-bg-stream-glide for 16s with linear easing.
+- tensor-stream runs hln-cetus-ambient-drift for 24s with linear easing.
 
 ## Composer matrix
 

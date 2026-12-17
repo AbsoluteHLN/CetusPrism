@@ -150,7 +150,7 @@ export interface Config {
    * runtime outside the PATH. A runtime that is not named here is discovered
    * on the PATH, exactly like the upstream's own command.
    */
-  externalRuntimes?: {
+  externalRuntimes: Volatile<{
     /**
      * Absolute path or command name of the Pi runtime executable; the
      * deployment's own PATH lookup applies when this is omitted.
@@ -161,7 +161,12 @@ export interface Config {
      * deployment's own PATH lookup applies when this is omitted.
      */
     zcode?: string
-  }
+    /**
+     * Absolute path or command name of the Codex runtime executable; the
+     * deployment's own PATH lookup applies when this is omitted.
+     */
+    codex?: string
+  } | undefined>
 }
 ```
 
@@ -233,7 +238,7 @@ Source: [`packages/api/job-controller/src/index.ts:35`](../packages/api/job-cont
 
 ## `@deepseek-ai/dsh-api-session-controller`
 
-Requires: `agentDefaultModel` · `agents` · `attachments` · `fileUploads` · `fs` · `llm` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `workspaceRegistry`
+Requires: `agentDefaultModel` · `agents` · `attachments` · `credentials` · `fileUploads` · `fs` · `llm` · `sessions` · `sessionProjections` · `sessionQuery` · `typert` · `workspaceRegistry`
 
 ```ts config-catalog
 /** Session Controller deployment policy. */
@@ -245,7 +250,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/api/session-controller/src/index.ts:80`](../packages/api/session-controller/src/index.ts)
+Source: [`packages/api/session-controller/src/index.ts:83`](../packages/api/session-controller/src/index.ts)
 
 <a id="deepseek-aidsh-api-settings-controller"></a>
 
@@ -350,7 +355,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/api/workspace-files/src/index.ts:70`](../packages/api/workspace-files/src/index.ts)
+Source: [`packages/api/workspace-files/src/index.ts:78`](../packages/api/workspace-files/src/index.ts)
 
 <a id="deepseek-aidsh-attachment-local"></a>
 
@@ -836,7 +841,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/credentials/deepseek-account-platform/src/index.ts:23`](../packages/credentials/deepseek-account-platform/src/index.ts)
+Source: [`packages/credentials/deepseek-account-platform/src/index.ts:28`](../packages/credentials/deepseek-account-platform/src/index.ts)
 
 <a id="deepseek-aidsh-experimental-agent-team"></a>
 
@@ -3276,7 +3281,7 @@ export type CodexPermissionMode =
   | 'dangerously-bypass-approvals-and-sandbox'
 ```
 
-Source: [`packages/subagent/subagent-codex/src/index.ts:36`](../packages/subagent/subagent-codex/src/index.ts)
+Source: [`packages/subagent/subagent-codex/src/index.ts:43`](../packages/subagent/subagent-codex/src/index.ts)
 
 <a id="deepseek-aidsh-subagent-dsh-sdk"></a>
 

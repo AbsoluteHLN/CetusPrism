@@ -11,6 +11,8 @@ import type {
   AgentBackendCatalog,
   AgentBackendRow,
 } from './types.ts'
+import { PI_CORE_VERSION } from './pi-core-runtime.ts'
+import { ZCODE_CORE_COMMIT } from './zcode-core-runtime.ts'
 
 /** Stable backend identities persisted by CetusPrism. */
 export type BuiltinAgentBackendId = 'dsh' | 'pi' | 'zcode' | 'codex'
@@ -131,15 +133,22 @@ const PROBE_CACHE_MS = 30_000
 /**
  * Build the user-visible catalog without discovering credentials or private files.
  * @param probes - explicit results from installed external adapters.
- * @returns the three independent backends in composer order.
+ * @returns the four independent backends in composer order.
  */
 export function builtinAgentBackendCatalog(
   probes: Partial<Record<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProbe>> = {},
 ): readonly AgentBackendRow[] {
   return [
     DSH_BACKEND,
-    externalBackend('pi', 'Pi', probes.pi),
-    externalBackend('zcode', 'ZCode', probes.zcode),
+    {
+      id: 'pi', name: 'Pi', version: PI_CORE_VERSION, source: 'embedded-pi-core', availability: 'ready',
+      capabilities: { cancel: true, resume: true, tools: true, modelRouting: 'cetus' },
+    },
+    {
+      id: 'zcode', name: 'ZCode', version: ZCODE_CORE_COMMIT.slice(0, 8), source: 'embedded-zcode-core',
+      availability: 'ready',
+      capabilities: { cancel: true, resume: true, tools: true, modelRouting: 'cetus' },
+    },
     externalBackend('codex', 'Codex', probes.codex),
   ]
 }
@@ -178,10 +187,8 @@ export function parseBuiltinAgentBackend(value: unknown): BuiltinAgentBackendId 
  * The execution backends a deployment offers, plus the entry external runtimes
  * register through.
  *
- * DSH is always present and always ready: it is CetusPrism's own Agent loop.
- * Pi and ZCode appear only after an adapter registers, and until then they
- * stay visible as unconfigured rather than disappearing, so the composer can
- * explain why they cannot start instead of hiding the option.
+ * DSH and embedded Pi Core are always ready. ZCode remains incompatible until
+ * its governed runtime bridge exists; Codex requires a registered runtime.
  */
 export class BuiltinAgentBackendRegistry {
   private readonly providers = new Map<'pi' | 'zcode' | 'codex', BuiltinAgentBackendProvider>()

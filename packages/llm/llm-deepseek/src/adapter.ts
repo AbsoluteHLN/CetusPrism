@@ -66,9 +66,9 @@ export class DeepSeekAdapter<C extends Connection = Connection> extends LlmAdapt
       throw new LlmError('DeepSeek Messages transport failed', 'TRANSPORT', { cause: error })
     } finally {
       consumer.abort()
-      try { await iterator.return(undefined) } catch (_abortedRequestCleanup) {
-        // The request already settled; aborting its reader cannot replace that outcome.
-      }
+      void iterator.return(undefined).catch((_abortedRequestCleanup: unknown) => {
+        // The abort above owns socket teardown; a detached abandoned demand cannot replace the settled outcome.
+      })
     }
   }
 

@@ -18,8 +18,10 @@ import { activeCompositionModules, definitionComposition, mountedCompositionRows
 import { BuiltinAgentBackendRegistry, createExternalRuntimeProvider, type BuiltinAgentBackendId, type BuiltinAgentBackendProvider } from './backend.ts'
 import type { ExternalRuntimeId, ExternalRuntimeLocatorOptions } from './external-runtime.ts'
 import { externalBackendDriver } from './backend-driver.ts'
+import { canonicalPresetId } from './identity.ts'
 
 export { agentBackendProjectionDefinition, agentPresetProjectionDefinition } from './session.ts'
+export { canonicalPresetId } from './identity.ts'
 export { entryListProblem, type PresetDefinition } from './definition.ts'
 export { auditRows, leakedServices, livePresetMounts, type PresetMount, type RowAudit } from './mount.ts'
 export type { AgentPresetInspection } from './composition-inventory.ts'
@@ -85,6 +87,10 @@ export {
   type PiAgentDriverOptions,
   type PiLoopAgentOptions,
 } from './pi-loop-agent.ts'
+export { createPiCoreDriver, PiCoreDriver, type PiCoreDriverOptions } from './pi-core-driver.ts'
+export { PiCoreRuntime, type PiCoreRuntimeOptions, type PiCorePosition } from './pi-core-runtime.ts'
+export { createZCodeCoreDriver, ZCodeCoreDriver, type ZCodeCoreDriverOptions } from './zcode-core-driver.ts'
+export { ZCodeCoreRuntime, ZCODE_CORE_COMMIT, type ZCodeCoreRuntimeOptions, type ZCodeCorePosition } from './zcode-core-runtime.ts'
 export {
   createZCodeLoopDriver,
   ZCodeAgentDriver,
@@ -172,6 +178,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
   /** The locator options each external runtime was discovered with; the driver spawns with the same executable. */
   private readonly runtimeOptions = new Map<ExternalRuntimeId, ExternalRuntimeLocatorOptions>()
 
+  /** Validated preset-registry configuration. */
   public readonly config: Config
 
   constructor(ctx: Context, config: Config) {
@@ -184,10 +191,8 @@ export class AgentPresetRegistry extends TypertRemoteService {
     ctx.on('session/event', (session, event) => {
       if (event.type === 'agent-preset/selected') ctx.emit('agent-preset/selected', session.id, event.data.agentPreset)
     })
-    // The external runtimes are DISCOVERED, never fetched: the operator
-    // installs them from their own repositories. Discovering them here is what
-    // makes the catalog tell the truth — without a discovery Pi and ZCode
-    // stayed permanently `unconfigured` and the composer never offered them.
+    // Codex is discovered, never fetched. Pi Core is embedded; ZCode remains
+    // unavailable until its governed AgentRuntime bridge is implemented.
     this.syncRuntimes()
   }
 
@@ -205,7 +210,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const commands = (typeof (raw as { get?: () => unknown })?.get === 'function'
       ? (raw as { get: () => Record<string, string | undefined> }).get()
       : raw as Record<string, string | undefined>) ?? {}
-    for (const id of ['pi', 'zcode', 'codex'] as const) {
+    for (const id of ['codex'] as const) {
       const command = commands[id]
       const named = command !== undefined && command.trim().length > 0
       const options: ExternalRuntimeLocatorOptions = named ? { command } : {}
@@ -221,7 +226,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
     const selected = typeof (this.config.selectedDefault as unknown as { get?: () => string })?.get === 'function'
       ? (this.config.selectedDefault as unknown as { get: () => string }).get()
       : this.config.selectedDefault as unknown as string
-    return selected ?? this.config.default
+    return canonicalPresetId(selected ?? this.config.default)
   }
 
   /**
@@ -430,7 +435,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
    * @returns Current metadata, including failure when activation failed.
    */
   async resolve(id?: string): Promise<AgentPreset> {
-    const wanted = id ?? this.defaultId
+    const wanted = canonicalPresetId(id ?? this.defaultId)
     const record = this.definitions.get(wanted)
     if (record === undefined) throw new RemoteError('agent-preset/not-found', `Unknown agent preset: ${wanted}`,
       { agentPreset: wanted, available: [...this.definitions.keys()] })
@@ -444,10 +449,11 @@ export class AgentPresetRegistry extends TypertRemoteService {
    */
   @Remote('read')
   readDocument(agentPreset: string): Promise<AgentPresetDocument> {
-    const record = this.definitions.get(agentPreset)
+    const wanted = canonicalPresetId(agentPreset)
+    const record = this.definitions.get(wanted)
     if (record === undefined) {
       return Promise.reject(new RemoteError('agent-preset/not-found', `Unknown agent preset: ${agentPreset}`,
-        { agentPreset, available: [...this.definitions.keys()] }))
+        { agentPreset: wanted, available: [...this.definitions.keys()] }))
     }
     const { id, name, description, plugins } = record.config
     // The Loader's own dialect, so `!!js` conditions read as declared rather than as expression objects.
@@ -458,7 +464,7 @@ export class AgentPresetRegistry extends TypertRemoteService {
   }
 
   private async retain(id?: string): Promise<Generation> {
-    const wanted = id ?? this.defaultId
+    const wanted = canonicalPresetId(id ?? this.defaultId)
     while (true) {
       const record = this.definitions.get(wanted)
       if (record === undefined) throw new RemoteError('agent-preset/not-found', `Unknown agent preset: ${wanted}`,

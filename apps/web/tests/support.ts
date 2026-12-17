@@ -318,7 +318,7 @@ export function conversationContextKey(kind: string, id: string): string {
   return `${kind.length}:${kind}${id}`
 }
 
-/** Open Settings through the Web gear or Desktop account menu.
+/** Open Settings through the Web gear or Desktop account menu and select General.
  * @param page - browser page with the mounted sidebar.
  * @param locale - current UI language.
  */
@@ -330,4 +330,7 @@ export async function openSettings(page: Page, locale: 'en' | 'zh'): Promise<voi
   } else {
     await page.getByRole('button', { name: label, exact: true }).click()
   }
+  const dialog = page.getByRole('dialog', { name: label, exact: true })
+  const general = dialog.getByRole('button', { name: locale === 'zh' ? '通用设置' : 'General', exact: true })
+  if (await general.isVisible()) await general.click()
 }

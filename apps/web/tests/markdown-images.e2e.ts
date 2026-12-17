@@ -37,6 +37,10 @@ const PNG = Buffer.from(
   'base64',
 )
 
+/** Match the mixed-separator absolute paths emitted by the Markdown client. */
+const workspaceFile = (workspaceCwd: string, ...segments: string[]): string =>
+  `${workspaceCwd}/${segments.join('/')}`
+
 interface ImageOrigin {
   server: Server
   url: string
@@ -263,7 +267,7 @@ describe('web e2e: Markdown image rendering', () => {
     expect(imageOrigin.requests).toEqual([{ path: '/image.png', referer: undefined }])
 
     const workspaceImage = page.getByRole('img', { name: WORKSPACE_ALT })
-    await expect.poll(() => mediaResponses.get(join(scaffold.workspaceCwd, 'valid.png'))).toBe(200)
+    await expect.poll(() => mediaResponses.get(workspaceFile(scaffold.workspaceCwd, 'valid.png'))).toBe(200)
     await expect.poll(() => workspaceImage.evaluate(element => (element as HTMLImageElement).naturalWidth, undefined, {
       timeout: 1_000,
     }))
@@ -274,22 +278,34 @@ describe('web e2e: Markdown image rendering', () => {
       await page.getByText(`Image preview unavailable · ${alt}`, { exact: true }).waitFor()
       expect(await page.getByRole('img', { name: alt }).count()).toBe(0)
     }
-    await page.getByText(`Image preview unavailable · ${join(scaffold.workspaceCwd, 'corrupt.png')}`, { exact: true }).waitFor()
+    await page.getByText(`Image preview unavailable · ${workspaceFile(scaffold.workspaceCwd, 'corrupt.png')}`, { exact: true }).waitFor()
     expect(mediaResponses).toEqual(new Map([
-      [join(scaffold.workspaceCwd, 'valid.png'), 200],
-      [`${scaffold.workspaceCwd}/./local-image.png`, 200],
-      [join(scaffold.workspaceCwd, 'test workspace/测试图.png'), 200],
-      [join(scaffold.workspaceCwd, 'test workspace/测试#100%.png'), 200],
-      [join(scaffold.workspaceCwd, 'oversized.png'), 413],
+      [workspaceFile(scaffold.workspaceCwd, 'valid.png'), 200],
+      [`${scaffold.workspaceCwd}\\./local-image.png`, 200],
+      [workspaceFile(scaffold.workspaceCwd, 'test workspace/测试图.png'), 200],
+      [workspaceFile(scaffold.workspaceCwd, 'test workspace/测试#100%.png'), 200],
+      [workspaceFile(scaffold.workspaceCwd, 'oversized.png'), 413],
       [join(scaffold.persistenceRoot, 'outside.png'), 200],
-      [join(scaffold.workspaceCwd, 'missing.png'), 404],
-      [join(scaffold.workspaceCwd, 'corrupt.png'), 200],
+      [workspaceFile(scaffold.workspaceCwd, 'missing.png'), 404],
+      [workspaceFile(scaffold.workspaceCwd, 'corrupt.png'), 200],
     ]))
 
     await page.getByRole('button', { name: `View full image: ${WORKSPACE_ALT}`, exact: true }).click()
     const lightbox = page.getByRole('dialog', { name: 'Image preview', exact: true })
     await lightbox.waitFor()
-    await lightbox.getByRole('button', { name: 'Close image preview' }).click()
+    const lightboxMask = lightbox.locator(':scope > div[aria-hidden="true"]')
+    const lightboxClose = lightbox.getByRole('button', { name: 'Close image preview' })
+    for (const windows of [true, false]) {
+      await page.evaluate((value) => {
+        document.documentElement.toggleAttribute('data-windows-titlebar', value)
+        document.documentElement.style.setProperty('--dsh-frame-chrome-top', value ? '40px' : '0px')
+      }, windows)
+      await expect.poll(() => lightboxMask.evaluate(element => getComputedStyle(element).getPropertyValue('inset')))
+        .toBe(windows ? '40px 0px 0px' : '0px')
+      await expect.poll(() => lightboxClose.evaluate(element => getComputedStyle(element).getPropertyValue('top')))
+        .toBe(windows ? '60px' : '20px')
+    }
+    await lightboxClose.click()
     await lightbox.waitFor({ state: 'detached' })
     const link = page.getByRole('button', { name: 'View comparison', exact: true })
     await link.hover()

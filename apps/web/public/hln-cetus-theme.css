@@ -153,7 +153,6 @@ html body {
   --dsw-alias-file-diff-deleted-marker: var(--hln-ui-danger) !important;
   --dsw-specific-bubble-highlight: color-mix(in srgb, var(--hln-ui-accent) 16%, var(--hln-ui-bg-1)) !important;
   --dsw-specific-login-input: color-mix(in srgb, var(--hln-ui-bg-1, #10141a) 88%, var(--hln-ui-bg-2, #171c24)) !important;
-  --dsw-specific-menu: var(--hln-ui-panel-bg, var(--hln-ui-bg-1)) !important;
 
   /* Overlays, scrollbars */
   --dsw-alias-toast-bg: var(--hln-ui-bg-1) !important;
@@ -269,6 +268,46 @@ html body #root[data-hln-ui-root][data-hln-bg-motion='tensor-stream']::after {
   opacity: 0.8;
 }
 
+/* One quiet, composited ambient field replaces the six overlapping motion
+   layers. The pattern is static; a slow opacity breath avoids moving large
+   painted grids and stops completely while hidden or inside the IDE. */
+html body #root[data-hln-ui-root][data-hln-bg-motion='tensor-stream']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion='neural-dag']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion='fourier-harmonics']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion='procedural-matrix']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion='simplex-contour']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion='clock-bus']::before {
+  animation: hln-cetus-ambient-breathe 12s ease-in-out infinite alternate;
+  will-change: auto;
+}
+
+html body #root[data-hln-ui-root][data-hln-bg-motion='tensor-stream']::before {
+  animation-name: hln-cetus-ambient-drift;
+  animation-duration: 24s;
+  animation-timing-function: linear;
+}
+
+html body #root[data-hln-ui-root][data-hln-bg-motion]::after {
+  animation: none;
+}
+
+html body #root[data-hln-ui-root][data-hln-bg-motion][data-ide-active='true']:not([data-hln-bg-motion='quiet'])::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion][data-ide-active='true']:not([data-hln-bg-motion='quiet'])::after,
+html body #root[data-hln-ui-root][data-hln-bg-motion][data-document-hidden='true']::before,
+html body #root[data-hln-ui-root][data-hln-bg-motion][data-document-hidden='true']::after {
+  animation-play-state: paused;
+}
+
+@keyframes hln-cetus-ambient-breathe {
+  from { opacity: 0.4; }
+  to { opacity: 0.62; }
+}
+
+@keyframes hln-cetus-ambient-drift {
+  from { transform: translate3d(-24px, -24px, 0); }
+  to { transform: translate3d(24px, 24px, 0); }
+}
+
 /* Full v4 ambience & control alignment (KalciriteUI v4 soft geometry) */
 
 /* ---------- Radius: three tracks ----------
@@ -317,10 +356,10 @@ html body #root[data-hln-ui-root][data-hln-ui-version='v4'] textarea {
   font-family: var(--hln-ui-font-form);
 }
 
-html body #root[data-hln-ui-root][data-hln-ui-version='v4'] input:not([type='checkbox']):not([type='radio']):focus,
-html body #root[data-hln-ui-root][data-hln-ui-version='v4'] textarea:focus {
+html body #root[data-hln-ui-root][data-hln-ui-version='v4'] input:not([type='checkbox']):not([type='radio']):focus-visible,
+html body #root[data-hln-ui-root][data-hln-ui-version='v4'] textarea:focus-visible {
   border-color: var(--hln-ui-focus);
-  box-shadow: 0 0 0 3px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  box-shadow: none;
 }
 
 /* ---------- Selected state: the engine's Wash ----------
@@ -394,43 +433,7 @@ html body textarea {
   caret-color: var(--hln-ui-accent);
 }
 
-/* ---------- Scrollbars: the engine's scroll contract ----------
-   The v4 layer styles a scroll surface on [data-hln-ui-scroll]: a 10px
-   track, a pill thumb in the line colour, a transparent corner. The
-   application used to keep a private 4px linear track, so an annotated
-   surface and an unannotated one showed two different scrollbars. The
-   application's own scroll surfaces carry the contract attribute now, and
-   the fallback below repeats the contract's geometry for the surfaces that
-   are not annotated yet, so one track governs the whole shell. */
-html {
-  scrollbar-width: thin;
-  scrollbar-color: var(--hln-ui-line) transparent;
-}
-
-html ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-html ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-html ::-webkit-scrollbar-thumb {
-  background: var(--hln-ui-line);
-  border: 3px solid transparent;
-  background-clip: content-box;
-  border-radius: var(--hln-ui-radius-pill);
-}
-
-html ::-webkit-scrollbar-thumb:hover {
-  background: var(--hln-ui-line-strong);
-  background-clip: content-box;
-}
-
-html ::-webkit-scrollbar-corner {
-  background: transparent;
-}
+/* ui-theme owns scrollbar geometry, palette, and the WebKit/Firefox split. */
 
 /* ---------- Settings nav selected state ---------- */
 
@@ -555,31 +558,36 @@ html body [role='dialog'] button[class*='creatorButton']:hover:not(:disabled) {
 
 /* ---------- Dialog entrance & settings surfaces (account / usage / about) ---------- */
 
-/* Every role=dialog surface mounts through one theme-owned entrance — a short
-   rise-and-fade on the engine's motion tokens — so the settings panel, the
-   platform overlay, and sign-in share the enter choreography the v3.5 pages
-   already get from data-hln-motion. The `backwards` fill keeps no retained
-   transform after the run, so fixed descendants never gain a containing
-   block. */
+/* Every role=dialog surface mounts through one theme-owned fade. Dialog
+   transforms are deliberately excluded: during the animation they create a
+   containing block for fixed menus and offset the measured window clearance. */
 html body [role='dialog'] {
   animation: hln-cetus-dialog-in var(--hln-ui-duration-standard, 240ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1)) backwards;
+}
+
+html body [data-menu-material] {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1) !important;
+  --dsw-elevation-stroke: 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+html body[data-ds-dark-theme] [data-menu-material] {
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l3) !important;
+  --dsw-elevation-stroke: 0 0 0 0.5px rgba(255, 255, 255, 0.16);
 }
 
 @keyframes hln-cetus-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html body #root[data-hln-ui-root]::before,
-  html body #root[data-hln-ui-root]::after {
+  html body #root[data-hln-ui-root][data-hln-bg-motion]::before,
+  html body #root[data-hln-ui-root][data-hln-bg-motion]::after {
     animation: none !important;
     will-change: auto;
   }
@@ -689,9 +697,10 @@ html body [role='dialog'] [class*='table'] [class*='row']:last-child {
    panel fill with a 1px hairline edge, no blur, no shadow. */
 html body [role='dialog'] {
   border-radius: var(--hln-ui-radius-lg);
-  border: 1px solid var(--hln-ui-line);
+  border: 0;
   background: var(--hln-ui-panel-bg, var(--hln-ui-bg-1));
   position: relative;
+  box-shadow: var(--dsw-elevation-prominent);
 }
 
 /* Settings text must not overlap the conversation behind the modal. */
@@ -735,13 +744,6 @@ html body [role='menu'] [role='menuitemradio'] {
   border-radius: var(--hln-ui-radius-sm);
 }
 
-html body [role='menu'],
-html body [role='listbox'] {
-  border: 1px solid var(--hln-ui-line);
-  background: var(--hln-ui-panel-bg, var(--hln-ui-bg-1));
-  box-shadow: none;
-}
-
 /* Menu rows take the official control hover: faint accent wash, accent ink
    while checked — the same state language as the settings nav. */
 html body [role='menu'] [role='menuitemradio']:hover:not([disabled]),
@@ -755,37 +757,18 @@ html body [role='menu'] [role='menuitemradio'][aria-checked='true'] {
 
 /* ---------- Composer card ---------- */
 
-/* Keep the transcript fade in a fixed band above the input. The matching
-   padding reserves that band in scroll flow so the final message can clear it. */
-html body #root [data-content-phase='active'] > [data-conversation-scroll] > [data-composer-seat] {
-  padding-block-start: var(--hln-cetus-composer-fade-size);
-  /* The fade stays a fixed band: the gradient is painted once, at the top,
-     over the seat's own base colour. The longhand form is load-bearing — the
-     `background` shorthand would reset background-repeat to `repeat`
-     and would compute both stops as `color(srgb …)`, which hides the band
-     from the luminance guard in the IDE layout e2e. The first stop is the
-     plain transparent keyword: gradients interpolate premultiplied, so it
-     fades out of the base hue rather than out of black, and it keeps an
-     rgba() stop the guard can read. */
-  background-image: linear-gradient(
-    180deg,
-    transparent 0px,
-    var(--dsw-alias-bg-base) var(--hln-cetus-composer-fade-size)
-  );
-  background-position: top;
-  background-size: 100% var(--hln-cetus-composer-fade-size);
-  background-repeat: no-repeat;
-  background-color: var(--dsw-alias-bg-base);
-}
-
 /* The composer card takes the v3.5 large-surface anatomy: precision hairline
    vector panel with line-color edge, zero blur, zero elevation shadow. */
 html body #root [data-composer-card] {
   border-radius: var(--hln-ui-radius-sm) !important;
-  border: 1px solid var(--hln-ui-line) !important;
+  border: 1px solid color-mix(in srgb, var(--hln-ui-line) 72%, var(--hln-ui-accent)) !important;
   background: var(--dsw-specific-input-major);
   box-shadow: none !important;
   transition: border-color var(--hln-ui-duration-fast, 180ms) var(--hln-ui-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+html body #root [data-composer-card]:focus-within {
+  border-color: var(--dsw-alias-state-business-primary) !important;
 }
 
 html body #root [data-composer-card] button {

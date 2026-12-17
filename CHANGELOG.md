@@ -3,6 +3,18 @@
 所有显著变更记录于此。格式参考 Keep a Changelog；版本号遵循 SemVer。
 本文件自 1.7.3 起建立——此前的版本历史以 git tag 与提交记录为准。
 
+## [2.2.0-prelease-2026-12-14-A] - 2026-12-14
+
+### 上游评审与安装包（dsh-v0.3.0-rc.2，保持 fork 功能）
+
+- **上游进度**：经代理 `http://127.0.0.1:7890` 从 `official` 拉取标签 **`dsh-v0.3.0-rc.2`**（`3c8592f541`）；`upstream/master` 已推进至 `5cbf6b8d61`。相对已融合点 **`dsh-v0.2.3-alpha.3`**（`841f76d3c5`）新增 1570 个提交；评审 worktree：`E:/dependency-cache/cetusprism/upstream-dsh-v0.3.0-rc.2`。
+- **选择性回移结果**：1231 个非合并提交中 **0** 个满足「fork 路径齐全且 `git apply --check` 干净」；170 个路径齐全的提交均因 fork 分叉无法自动应用。本轮**不整树合并**，代码基线仍为 HEAD 已有能力 + `a18eca33f5` 的 alpha.3 四处修复。
+- **0.3 线差距说明**：上游 rc.2 侧重内置 CUA / `cua-mcp` 与大量仅存在于上游的包布局；与 Windows 桌面 fork 的并行底座、HLN v4、账号链路等自有面正交，需单独立项才能移植，未在本轮强行覆盖。
+- **fork 功能未动**：无限 token 人设（10 处）仍仅存在于 fork；上游 rc.2 preset 无等价文案。账号路由、桌面 `nightly`、`workspace-changes` 30s 超时等决策未改。
+- **产品版本**：`2.1.0` → **`2.2.0-prelease-2026-12-14-A`**；workspace 包版本仍为 `0.2.1-alpha.1`。
+- **安装包**：`E:/dependency-cache/cetusprism/dist/CetusPrism-v2.2.0-prelease-2026-12-14-A-setup.exe`（171.8 MB，SHA256 `9CF53D2BA5DFEE466A866246DD56AE1AD17B1054AFFEFCA41920C620B81E195D`，未签名）。
+- **评审记录**：[dev-docs/2026-12-14-upstream-delta-dsh-v0.3.0-rc.2.zh.md](dev-docs/2026-12-14-upstream-delta-dsh-v0.3.0-rc.2.zh.md)，`docs/UPSTREAM.alignment.json` 第七轮（代理拉取成功）。
+
 ## [2.1.0] - 2026-11-30
 
 ### 前端打磨与前后端链路对接（KyperWorkflow 规格 v1.0）

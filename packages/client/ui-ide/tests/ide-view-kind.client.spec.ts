@@ -16,4 +16,18 @@ describe('IDE view kind routing', () => {
     expect(ideViewUsesTextRead('image')).toBe(false)
     expect(ideMimeType('/project/logo.png')).toBe('image/png')
   })
+
+  it('recognizes additional browser-supported media', () => {
+    expect(ideViewKind('/project/photo.avif')).toBe('image')
+    expect(ideViewKind('/project/movie.mkv')).toBe('video')
+    expect(ideViewKind('/project/voice.opus')).toBe('audio')
+    expect(ideMimeType('/project/movie.mkv')).toBe('video/x-matroska')
+    expect(ideMimeType('/project/voice.opus')).toBe('audio/ogg')
+  })
+
+  it('does not decode unsupported binary formats as text', () => {
+    expect(ideViewKind('/project/archive.zip')).toBe('binary')
+    expect(ideViewKind('/project/report.docx')).toBe('binary')
+    expect(ideViewUsesTextRead('binary')).toBe(false)
+  })
 })

@@ -31,6 +31,7 @@ import {
   BlockAssembler,
   LlmError,
   ToolCallId,
+  callConfigEquals,
   createAssistantMessage,
   createToolResultMessage,
   errorChain,
@@ -41,6 +42,7 @@ import {
 import type { Scope } from '@deepseek-ai/dsh-scope'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import type { Session, SessionId, SessionSeq, TurnEndReason } from '@deepseek-ai/dsh-session'
+import { ToolCallRecovery } from '@deepseek-ai/dsh-session'
 import type { ExternalRuntimeAdapter, ExternalRuntimeEvent } from './external-runtime.ts'
 
 /** Construction options for {@link BaseExternalAgentDriver}. */
@@ -409,6 +411,9 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
     }
   }
 
+  /** Prepare adapter-specific durable coordinates before a runtime turn starts. */
+  protected beforeRun(_turn: number, _step: number): void {}
+
   /** Finalize an interrupted run's visible text prefix, if any content streamed. */
   protected settleInterrupted(
     turn: number,
@@ -425,7 +430,13 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
     this.session.append('assistant/message', {
       turn,
       step,
-      message: createAssistantMessage({ content, source: this.messageSource() }),
+      message: createAssistantMessage({
+        content,
+        source: {
+          ...this.messageSource(),
+          ...assembler.replayState === undefined ? {} : { replayState: assembler.replayState },
+        },
+      }),
       interrupted: true,
       stream,
     }, { surfaceOp: 'append' })
@@ -437,13 +448,20 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
     step: number,
     accumulator: AssistantStreamAccumulator,
     assembler: BlockAssembler,
+    source: { provider: string; model: string } = this.messageSource(),
   ): void {
     const content = assembler.blocks()
     if (content.length === 0) return
     this.session.append('assistant/message', {
       turn,
       step,
-      message: createAssistantMessage({ content, source: this.messageSource() }),
+      message: createAssistantMessage({
+        content,
+        source: {
+          ...source,
+          ...assembler.replayState === undefined ? {} : { replayState: assembler.replayState },
+        },
+      }),
       stream: [...accumulator.snapshot()] as AssistantStreamRecord[],
     }, { surfaceOp: 'append' })
   }
@@ -478,19 +496,39 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
   ): Promise<Extract<TurnEndReason, { kind: 'completed' }>> {
     const text = extractText(message)
     await this.ensureAdapterStarted()
+    this.beforeRun(turn, firstStep)
     let accumulator = new AssistantStreamAccumulator()
     let assembler = new BlockAssembler()
     const callSeqs = new Map<string, SessionSeq>()
+    const recovery = new ToolCallRecovery()
+    const stopRecovery = this.ctx.on('session/event', (session, event) => {
+      if (session === this.session) recovery.observe(event)
+    })
     const round = { step: firstStep }
     let deltaKind: 'text' | 'thinking' | undefined
     let deltaIndex = -1
     let roundHasContent = false
+    let roundSettled = false
+    let source = this.messageSource()
+    let eventStep: number | undefined
+    const settleRound = (): void => {
+      if (roundSettled || !roundHasContent) return
+      this.settleCompleted(turn, round.step, accumulator, assembler, source)
+      roundSettled = true
+      if (eventStep !== undefined && eventStep > round.step) {
+        resetRound()
+        round.step = eventStep
+        advanceRound(eventStep)
+      }
+    }
     const resetRound = (): void => {
       accumulator = new AssistantStreamAccumulator()
       assembler = new BlockAssembler()
       deltaKind = undefined
       deltaIndex = -1
       roundHasContent = false
+      roundSettled = false
+      source = this.messageSource()
     }
     const pushChunk = (chunk: StreamChunk): void => {
       roundHasContent = true
@@ -499,6 +537,34 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
     }
     const unsubscribe = this.driverOptions.adapter.subscribe((event) => {
       switch (event.type) {
+        case 'request_started': {
+          eventStep = event.step
+          if (event.step !== undefined && event.step !== round.step) {
+            settleRound()
+            round.step = event.step
+            advanceRound(event.step)
+            resetRound()
+          }
+          source = { provider: event.provider, model: event.model }
+          if (this.driverOptions.adapter.capabilities().hostSideToolExecution) return
+          const header = {
+            config: { provider: event.provider, model: event.model },
+            ...event.tools.length === 0 ? {} : { tools: [...event.tools] },
+          }
+          const baseline = this.session.requestHeader()
+          if (!callConfigEquals(baseline?.config ?? { provider: '', model: '' }, header.config)) {
+            this.session.append('request/header', {
+              header, reason: baseline === undefined ? 'initial' : 'change',
+            })
+          }
+          this.session.append('request/context', { provider: event.provider, model: event.model })
+          return
+        }
+        case 'stream_chunk': {
+          eventStep = event.step
+          pushChunk(event.chunk)
+          return
+        }
         case 'message_delta': {
           if (deltaKind !== event.kind) {
             deltaKind = event.kind
@@ -514,13 +580,15 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
           // content, then advance into a fresh step for the new round. An
           // empty round (boundary with no deltas) spends no extra step.
           if (!roundHasContent) return
-          this.settleCompleted(turn, round.step, accumulator, assembler)
+          settleRound()
           resetRound()
-          round.step += 1
+          round.step = event.step ?? round.step + 1
           advanceRound(round.step)
           return
         }
         case 'tool_started': {
+          eventStep = event.step
+          settleRound()
           const call = this.session.append('tool/call', {
             turn,
             step: round.step,
@@ -567,6 +635,17 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
     try {
       await this.driverOptions.adapter.runTurn(text, signal)
     } catch (error: unknown) {
+      try {
+        for (const result of recovery.results()) {
+          this.session.append('tool/result', result.data, {
+            surfaceOp: 'append',
+            ...result.sourceEventSeqs === undefined ? {} : { sourceEventSeqs: result.sourceEventSeqs },
+          })
+          recovery.observe(result)
+        }
+      } catch (recoveryError: unknown) {
+        throw new AggregateError([error, recoveryError], 'Step failed and its pending tool results could not be recorded', { cause: error })
+      }
       // Settle the delivered prefix before the failure leaves the step, the
       // same contract the React loop keeps: an abort finalizes the visible
       // prefix as an interrupted message, any other failure preserves the
@@ -583,8 +662,9 @@ export abstract class BaseExternalAgentDriver<TAdapter extends ExternalRuntimeAd
       throw error
     } finally {
       unsubscribe()
+      stopRecovery()
     }
-    this.settleCompleted(turn, round.step, accumulator, assembler)
+    settleRound()
     return { kind: 'completed' }
   }
 }

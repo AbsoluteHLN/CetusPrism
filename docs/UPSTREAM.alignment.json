@@ -6,7 +6,7 @@
   "upstreamCommit": "ce7073d51254c26cd63b22a60835b8f948deb447",
   "priorReviewedTag": "dsh-v0.2.1-rc.2",
   "priorReviewedCommit": "687f282e8625c6b8d11ff58211a90524be2e4317",
-  "productVersion": "2.1.0",
+  "productVersion": "2.2.0-prelease-2026-12-17-A",
   "workspacePackageVersion": "0.2.1-alpha.1",
   "verifiedOn": "2026-11-01",
   "integrationStatus": "selected-backport-validated",
@@ -256,6 +256,38 @@
             "ui-plugin-manager 开关 busy 状态",
             "ui-conversation composer 尺寸测量与 ResizeObserver 回环",
             "apps/cli --version 自然退出"
+          ]
+        }
+      }
+    },
+    "seventhFetch": {
+      "attemptedOn": "2026-12-14",
+      "fetchOutcome": "success-via-http-proxy-127.0.0.1:7890",
+      "latestTag": "dsh-v0.3.0-rc.2",
+      "latestTagCommit": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+      "upstreamMasterTip": "5cbf6b8d614020bb10f4c1343b0f26c61a40767f",
+      "reviewWorktree": "E:/dependency-cache/cetusprism/upstream-dsh-v0.3.0-rc.2",
+      "deltaSinceSixthFetch": {
+        "from": "841f76d3c51966375ebed9b25512ebce4ac02079",
+        "fromTag": "dsh-v0.2.3-alpha.3",
+        "to": "3c8592f5417a5cb74e52832ac656260f3a3b58ee",
+        "toTag": "dsh-v0.3.0-rc.2",
+        "commits": 1570,
+        "nonMergeCommits": 1231,
+        "pathExisting": 170,
+        "applyCheckClean": 0,
+        "touchedQuotaPathsSkipped": 51,
+        "meaning": "Selective backport only; no wholesale merge. Zero whole commits applied because fork preimages diverge from the 0.3 line."
+      },
+      "quotaDirectiveStatus": "preserved-10-occurrences-upstream-rc2-has-none",
+      "upstreamDeltaDoc": "dev-docs/2026-12-14-upstream-delta-dsh-v0.3.0-rc.2.zh.md",
+      "cetusProductAnchors": {
+        "2.2.0-prelease-2026-12-14-A": {
+          "installer": "E:/dependency-cache/cetusprism/dist/CetusPrism-v2.2.0-prelease-2026-12-14-A-setup.exe",
+          "focusChains": [
+            "sixth-round alpha.3 backports retained on HEAD",
+            "fork-owned unlimited token persona untouched",
+            "upstream rc.2 fetched and reviewed without overwriting fork-owned namespaces"
           ]
         }
       }
@@ -614,6 +646,35 @@
   },
   "evidence": "dev-docs/evidence/2026-10-18-upstream.md",
   "reviewWorktree": "Second review over base HEAD 9f0ab4bfb7; the delivery commit is reported after commit.",
+  "safeIntegration": {
+    "reviewedOn": "2026-12-16",
+    "installedOn": "2026-12-17",
+    "forkBase": "a18eca33f51ef68420b927e8d58f9147490131ba",
+    "upstreamTarget": "d87fa15ef2c744cab21b4684eb7bd3d882c36a39",
+    "strategy": "Reviewed selective backports only; the histories have no usable merge base, so no wholesale tree or version replacement was performed.",
+    "incorporatedCommits": [
+      "7d2d22aaf96bb54754209e46579de1735febdf66",
+      "92b23cb7924ad41481f39edf192f261394dd9821",
+      "407d7a1475818c84840c3373bd808b6e421e8774",
+      "3acbd088679ede8822eafadb557081e4a5fa0cd9",
+      "bf75167423614d1e1b6532d05a0b3db19890081a",
+      "2401aac8f90f7982ae208cbe8f69413686de2ead",
+      "a8ea5fcf815132159527e835d1facb3642b6ab7c",
+      "c72582e587f7b98756a3cd2dc0faa5512cd5de7d",
+      "dbb150ff0e589ec5b34a261c201a853affe71a29"
+    ],
+    "deferred": "Session storage refactors, Typert, profile and lockfile changes, macOS CUA, and wholesale UI stack replacement require separate reviews.",
+    "report": "dev-docs/2026-12-16-safe-upstream-integration.zh.md",
+    "installation": {
+      "productVersion": "2.2.0-prelease-2026-12-17-A",
+      "installer": "E:/dependency-cache/cetusprism/dist/CetusPrism-v2.2.0-prelease-2026-12-17-A-setup.exe",
+      "sha256": "D6D16C860A56FC3AC483BE565E304DB5F5E79BB28FF204122E81A8911A634C27",
+      "installDirectory": "D:/Cetus/CetusPrism",
+      "customHome": "D:/Cetus/dshconfig",
+      "modelAcceptance": "csu/DeepSeek",
+      "validatedBackends": ["dsh", "pi", "zcode"]
+    }
+  },
   "discoveryRegistrationInvariant": {
     "defect": "tool \"list_subagent_models\" is already registered in this scope",
     "introducedBy": "this fork only — upstream tool-agent-team has no modelSelectionSettings switch and never registers the discovery tool",

@@ -21,8 +21,6 @@ export type AgentPresetSettingsKey =
   | 'presetMinimalDescription'
   | 'presetCordisName'
   | 'presetCordisDescription'
-  | 'presetZcodeName'
-  | 'presetZcodeDescription'
   | 'inUse'
   | 'noDescription'
   | 'brokenBadge'
@@ -45,6 +43,7 @@ export type AgentPresetSettingsKey =
   | 'runtimeUpstreamLink'
   | 'runtimeCommandLabel'
   | 'runtimeCommandHint'
+  | 'runtimeEmbeddedNote'
   | 'runtimeSave'
   | 'runtimeReset'
   | 'runtimeUnavailable'
@@ -52,8 +51,6 @@ export type AgentPresetSettingsKey =
 /** English copy. */
 export const en: Record<AgentPresetSettingsKey, string> = {
   ...guideEn,
-  presetZcodeName: 'ZCode-inspired mode',
-  presetZcodeDescription: 'Native DSH tools with inspect, plan and evidence guidance inspired by ZCode. Uses your selected model; no ZCode runtime or account.',
   builtInGroup: 'Built-in', customGroup: 'Custom',
   sectionIntro: 'Choose the agent’s tools and how it works. Use Standard mode for everyday tasks, or Creator mode to add capabilities to DSH.',
 
@@ -102,8 +99,9 @@ export const en: Record<AgentPresetSettingsKey, string> = {
 
   runtimeNav: 'Execution backends',
   runtimeSectionIntro:
-    'Pi, ZCode, and Codex run the agent on their own official stdio protocol. CetusPrism only locates and speaks to them — install each upstream from its repository, then name the executable here when it is not on PATH. DSH (native loop) is always available and does not use this page.',
-  runtimeNativeNote: 'DSH is CetusPrism built-in agent loop (models, tools, DeepSeek account). External backends below are parallel: they reuse only the chat shell.',
+    'Pi and ZCode use embedded official runtimes. Codex uses an external executable. DSH is the native CetusPrism loop and needs no runtime configuration.',
+  runtimeNativeNote: 'All backends use CetusPrism model routing, tool authorization, and session history. Only request scheduling belongs to the selected upstream runtime.',
+  runtimeEmbeddedNote: 'Embedded runtime. Scheduling uses the upstream implementation; models, tools, and session history remain managed by CetusPrism. No executable configuration is needed.',
   runtimeUpstreamLink: 'Official repository',
   runtimeCommandLabel: 'Executable',
   runtimeCommandHint: 'Leave empty to look up {command} on PATH',
@@ -116,8 +114,6 @@ export const en: Record<AgentPresetSettingsKey, string> = {
 /** Simplified Chinese copy. */
 export const zh: Record<AgentPresetSettingsKey, string> = {
   ...guideZh,
-  presetZcodeName: 'ZCode 原则模式',
-  presetZcodeDescription: '保留原生 DSH 工具，增加参考 ZCode 的检查、规划与验证指导；沿用所选模型，无需 ZCode 运行时或账号',
   builtInGroup: '内置', customGroup: '自定义',
   sectionIntro: '选择 Agent 的工具和工作方式。日常任务用「标准模式」，扩展 DSH 的能力用「创造模式」。',
 
@@ -162,8 +158,9 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
 
   runtimeNav: '执行底座',
   runtimeSectionIntro:
-    'Pi、ZCode、Codex 在各自官方 stdio 协议上执行 Agent。CetusPrism 只负责定位与通信——请从上游仓库安装运行时；若不在 PATH 上，在此填写可执行文件。DSH（内置循环）始终可用，不在此页配置。',
-  runtimeNativeNote: 'DSH 是 CetusPrism 内置 Agent 循环（模型、工具、DeepSeek 账号）。下列外部底座与之并行，仅共用对话界面。',
+    'Pi 与 ZCode 使用内嵌的官方运行时；Codex 使用外部可执行文件。DSH 是 CetusPrism 原生循环，无需配置运行时。',
+  runtimeNativeNote: '所有底座都使用 CetusPrism 的模型路由、工具授权与会话历史；只有请求调度属于所选上游运行时。',
+  runtimeEmbeddedNote: '已内嵌运行时。调度使用上游实现；模型、工具与会话历史仍由 CetusPrism 管理，无需配置可执行文件。',
   runtimeUpstreamLink: '官方仓库',
   runtimeCommandLabel: '可执行文件',
   runtimeCommandHint: '留空则从 PATH 查找 {command}',

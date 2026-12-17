@@ -56,7 +56,7 @@ dsh --profile web --no-open --port 8080
 | `publicUrl` | 未设置 | 对外公告的 HTTP(S) 应用根；否则公告监听器的 loopback URL |
 | `trustedHosts` | `[]` | 允许从网络访问 GUI 的额外主机 |
 
-生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-web-app)列出了本运行时插件接受的字段及其 JSDoc。随发行版交付的组合插入 `schedule` 服务行与 `ui-schedule` 任务页面行，时钟读数与四个提醒工具则属于 `standard`、`cordis`、`ptc` 与 `zcode-inspired` preset。这些 preset 的 `tool-subagent` 与 `tool-subagent-fork` 两行都 deny 这四个工具，因此被委派子 agent 的作用域不会列出它们。
+生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-web-app)列出了本运行时插件接受的字段及其 JSDoc。随发行版交付的组合插入 `schedule` 服务行与 `ui-schedule` 任务页面行，时钟读数与四个提醒工具则属于 `standard`、`cordis` 与 `ptc` preset。这些 preset 的 `tool-subagent` 与 `tool-subagent-fork` 两行都 deny 这四个工具，因此被委派子 agent 的作用域不会列出它们。
 
 <a id="public-deployments"></a>
 ### 监听、信任与公开部署
@@ -77,9 +77,9 @@ dsh --profile web --no-open --port 8080
 
 ### 按会话的 agent 设置
 
-每个新浏览器会话选择一个随发行版交付的 preset（默认 `standard`）。新任务的 Agent preset 菜单可以选择 `zcode-inspired`；该选择记录在这个会话中，已有会话保留其记录的 preset。Agent 预设设置页可更改新任务默认项并编辑预设的子插件；保存结果持久化到 `$DSH_HOME/profiles/web/cordis.patch.yml`。
+每个新浏览器会话选择一个随发行版交付的 preset（默认 `standard`）。新任务的 Agent preset 菜单提供标准、PTC、极简与创造；该选择记录在这个会话中，已有会话保留其记录的 preset。Agent 预设设置页可更改新任务默认项并编辑预设的子插件；保存结果持久化到 `$DSH_HOME/profiles/web/cordis.patch.yml`。
 
-`zcode-inspired` preset 保留 Standard 模式的工具与策略，并通过原生 persona 文本增加检查、规划与证据指导。它遵循公开的 ZCode 3.15.1（`aac4755666d09fdcd70272fcf063c077a639015f`）原则，不导入 ZCode 运行时、凭据或私有配置。它沿用所选 provider 和模型，因此独立的模型设置仍控制 provider 与模型选择。重新选择 Standard 作为新任务默认项即可回退后续会话。
+ZCode 不是 preset，而是使用内嵌官方 ZCode `AgentRuntime` 的执行底座；模型选择保持独立。持久记录中的 `zcode-inspired` 人格标识为兼容性解析为 `standard`，不会新增菜单项，也不会改写会话日志。
 
 只有 Host 提供可编辑的 profile 时，Creator 的插件管理工具才会启用。
 
@@ -117,7 +117,7 @@ URL 行与浏览器交接都是就绪信号：监督方一观察到该行就发�
 | [`src/public-url.ts`](src/public-url.ts) | 公告根的校验与尾斜杠归一化；供本地导入的叶子模块，不属于包 API |
 | [`src/startup.ts`](src/startup.ts) | `web-startup` 提供方：`--host`、`--port`、`--public-url`、`--trusted-host`、`--no-open`、`--help` |
 | [`cordis.patch.yml`](cordis.patch.yml) | Web patch：重述的基础值、Web 宿主行、浏览器名录、preset 注册表 |
-| [`presets/`](presets) | 随发行版交付的 preset 声明（`standard`、`ptc`、`minimal`、`cordis`、`zcode-inspired`）；Standard 与 ZCode 声明共用 [`standard.patch.yml`](presets/standard.patch.yml) |
+| [`presets/`](presets) | 随发行版交付的 preset 声明（`standard`、`ptc`、`minimal`、`cordis`），由 [`standard.patch.yml`](presets/standard.patch.yml) 插入 |
 | [`tests/web-app.spec.ts`](tests/web-app.spec.ts) | dist 解析、回退席位、提示词段落、就绪宣告、公告 URL 发布 |
 | [`tests/startup.spec.ts`](tests/startup.spec.ts) | 在真实 Loader 树上的命令行解析 |
 | [`tests/public-url.spec.ts`](tests/public-url.spec.ts) | 公告根的解析与归一化 |

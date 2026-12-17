@@ -1,4 +1,4 @@
-/** Web-localized copy for the four shipped presets and declared copy for every other row. */
+/** Web-localized copy for the shipped presets and declared copy for every other row. */
 
 import { describe, expect, it } from 'vitest'
 import { en, presetDisplayText, zh } from '../src/client/locales.ts'
@@ -11,7 +11,6 @@ describe('preset display copy', () => {
     ['ptc', 'presetPtcName', 'presetPtcDescription'],
     ['minimal', 'presetMinimalName', 'presetMinimalDescription'],
     ['cordis', 'presetCordisName', 'presetCordisDescription'],
-    ['zcode-inspired', 'presetZcodeName', 'presetZcodeDescription'],
   ] as const)('localizes the shipped %s preset in English and Chinese', (id, nameKey, descriptionKey) => {
     const preset = { id }
 
@@ -30,5 +29,12 @@ describe('preset display copy', () => {
       .toEqual(fileCopy)
     expect(presetDisplayText({ id: 'bare' }, translate(en)))
       .toEqual({ name: 'bare' })
+  })
+
+  it('shows retired ZCode persona records as Standard', () => {
+    expect(presetDisplayText({ id: 'zcode-inspired' }, translate(en)))
+      .toEqual({ name: en.presetStandardName, description: en.presetStandardDescription })
+    expect(presetDisplayText({ id: 'zcode-inspired' }, translate(zh)))
+      .toEqual({ name: zh.presetStandardName, description: zh.presetStandardDescription })
   })
 })

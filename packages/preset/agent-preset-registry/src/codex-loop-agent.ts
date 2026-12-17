@@ -34,6 +34,7 @@ export class CodexLoopAgent extends BaseExternalAgentDriver<ExternalRuntimeAdapt
 /**
  * Create an {@link AgentDriverFactory} backed by the Codex independent loop.
  * @param adapter - the Codex runtime adapter instance.
+ * @param options - Shared driver options.
  * @returns driver factory function for `agentLoop.createAgent`.
  */
 export function createCodexLoopDriver(

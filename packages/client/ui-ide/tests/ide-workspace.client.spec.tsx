@@ -8,7 +8,8 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EditorView } from '@codemirror/view'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
 import type { SessionReference } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -24,6 +25,12 @@ import { zh } from '../src/client/locales.ts'
 const t = makeTranslate(zh, commonZh)
 const SID = 'session-one' as SessionId
 const REFERENCE = { sessionId: SID } as unknown as SessionReference
+
+const getClientRects = Range.prototype.getClientRects
+beforeAll(() => {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+})
+afterAll(() => { Range.prototype.getClientRects = getClientRects })
 
 afterEach(cleanup)
 // The surface remembers its column widths and the collapsed tree, so every
@@ -75,11 +82,19 @@ function frameworkProps(): {
  * @param service - the workspace service.
  * @returns nothing.
  */
-function renderWorkspace(service: IIdeWorkspace): void {
+function renderWorkspace(service: IIdeWorkspace, selectConversation = vi.fn()): void {
   const { renderSlot, SessionProvider } = frameworkProps()
+  const sessionTitle = service.store.getSnapshot().sessionTitle
+  const options = {
+    conversations: sessionTitle === undefined
+      ? []
+      : [{ sessionId: SID, title: sessionTitle }],
+    selectConversation,
+  }
   render(
     <IdeWorkspace
       {...ideWorkspaceFace(service)}
+      options={options}
       backToConversation={vi.fn()}
       t={t}
       renderSlot={renderSlot}
@@ -109,10 +124,9 @@ describe('the IDE workspace surface', () => {
 
     expect(await screen.findByRole('tab')).toBeTruthy()
     expect(screen.getByRole('tab').textContent).toContain('a.ts')
-    // The code surface is an editable text area: its VALUE carries the source,
-    // while the highlighted layer behind it carries the colours.
-    const code = await screen.findByLabelText('代码内容') as HTMLTextAreaElement
-    expect(code.value).toContain('export const a_ts = 1')
+    const code = await screen.findByLabelText('代码内容')
+    expect(code.textContent).toContain('export const a_ts = 1')
+    expect(code.closest('.cm-editor')).not.toBeNull()
   })
 
   it('closes a tab and hands the surface back to the neighbour', async () => {
@@ -165,13 +179,12 @@ describe('the IDE workspace surface', () => {
     })
   })
 
-  it('names the IDE, the session and the project in the title bar', () => {
+  it('names the IDE and project in the title bar', () => {
     renderWorkspace(workspace())
 
     const titleBar = document.querySelector('[data-ide-titlebar]')
     expect(titleBar).toBeTruthy()
     expect(titleBar?.textContent).toContain('IDE')
-    expect(titleBar?.textContent).toContain('会话标题')
     // The path reads as breadcrumb steps, so the separator is gone.
     expect(titleBar?.textContent).toContain('project')
   })
@@ -191,6 +204,50 @@ describe('the IDE workspace surface', () => {
 
     const pane = document.querySelector('[data-ide-pane="assistant"]')
     expect(pane?.textContent).toContain('体素村庄任务')
+  })
+
+  it('switches conversations inside the assistant column', () => {
+    const other = 'session-two' as SessionId
+    const selectConversation = vi.fn()
+    renderWorkspace(workspace(), selectConversation)
+
+    const selector = screen.getByLabelText<HTMLSelectElement>('切换项目会话')
+    const option = document.createElement('option')
+    option.value = other
+    option.textContent = '第二个会话'
+    selector.add(option)
+    fireEvent.change(selector, { target: { value: other } })
+
+    expect(selectConversation).toHaveBeenCalledWith(other)
+  })
+
+  it('rebinds directory watches to the selected conversation without losing edits', async () => {
+    const other = 'session-two' as SessionId
+    const otherReference = { sessionId: other } as unknown as SessionReference
+    const signals: AbortSignal[] = []
+    const watch = vi.fn((_sessionId: SessionId, _path: string, signal: AbortSignal) => {
+      signals.push(signal)
+      return (async function* () {
+        yield { kind: 'ready' as const }
+        await new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => { resolve() }, { once: true })
+        })
+      })()
+    })
+    const service = createIdeWorkspace({ ...files, watch })
+    service.bind(SID, '/project', REFERENCE, 'one')
+    await waitFor(() => { expect(watch).toHaveBeenCalledTimes(1) })
+    service.openFile('/project/a.ts', 'a.ts')
+    await waitFor(() => { expect(service.store.getSnapshot().files[0]?.loading).toBe(false) })
+    service.editFile('/project/a.ts', 'unsaved')
+
+    service.bind(other, '/PROJECT', otherReference, 'two')
+
+    await waitFor(() => { expect(watch).toHaveBeenCalledTimes(2) })
+    expect(watch.mock.calls.slice(0, 2).map(call => call[0])).toEqual([SID, other])
+    expect(signals[0]?.aborted).toBe(true)
+    expect(service.store.getSnapshot().files[0]?.content).toBe('unsaved')
+    expect(service.store.getSnapshot().files[0]?.dirty).toBe(true)
   })
 
   it('marks the open file in the tree', async () => {
@@ -233,8 +290,9 @@ describe('the IDE workspace surface', () => {
     renderWorkspace(workspace())
     fireEvent.click(await screen.findByRole('treeitem', { name: /a\.ts/ }))
     const code = await screen.findByLabelText('代码内容')
-
-    fireEvent.change(code, { target: { value: 'export const a_ts = 2\n' } })
+    const view = EditorView.findFromDOM(code)
+    if (view === null) throw new Error('CodeMirror view is unavailable')
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'export const a_ts = 2\n' } })
 
     // The tab says the file differs from disk, and the column offers the save.
     await waitFor(() => {

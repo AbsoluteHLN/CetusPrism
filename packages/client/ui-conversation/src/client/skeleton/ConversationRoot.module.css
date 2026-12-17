@@ -86,6 +86,19 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow: hidden;
+  scroll-timeline: --title-cluster inline;
+  animation-name: title-cluster-clipped;
+  animation-fill-mode: both;
+  animation-timeline: --title-cluster;
+}
+
+@keyframes title-cluster-clipped {
+  from, to {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  }
 }
 
 /* The auto grid column collapses with an empty or CSS-hidden occupant.
@@ -452,17 +465,22 @@ button.crumb:hover {
   will-change: transform;
   /* Scroll anchoring never selects composer content as its anchor. */
   overflow-anchor: none;
+  padding-block-start: var(--hln-cetus-composer-fade-size, 36px);
   /* Input mask (figma 1205:27463): transcript fades out under a FIXED 36px
      band at the seat's top (the figma 24% of the resting ~150px composer),
      solid below — px stops, not %, so a growing draft only widens the solid
      region and the fade band never stretches. The 0px stop is bg-base at
      zero alpha (not white, which the figma export hardcodes) so both themes
      fade from their own base. */
-  background: linear-gradient(
+  background-color: var(--dsw-alias-bg-base);
+  background-image: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--dsw-alias-bg-base) 0%, transparent) 0px,
-    var(--dsw-alias-bg-base) 36px
+    transparent 0px,
+    var(--dsw-alias-bg-base) var(--hln-cetus-composer-fade-size, 36px)
   );
+  background-position: top;
+  background-size: 100% var(--hln-cetus-composer-fade-size, 36px);
+  background-repeat: no-repeat;
 }
 
 /* Views may opt into a composer overlay while ConversationRoot retains

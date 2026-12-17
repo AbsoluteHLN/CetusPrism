@@ -1,4 +1,4 @@
-﻿packages:
+packages:
   - vendor/*
   - packages/*/*
   # The Landlock launcher is developed with its harness consumers but keeps

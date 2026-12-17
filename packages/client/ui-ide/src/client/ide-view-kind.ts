@@ -6,11 +6,16 @@
  */
 
 /** The center column's presentation for one open file. */
-export type IdeViewKind = 'text' | 'markdown' | 'html' | 'image' | 'pdf' | 'video' | 'audio'
+export type IdeViewKind = 'text' | 'markdown' | 'html' | 'image' | 'pdf' | 'video' | 'audio' | 'binary'
 
-const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg'])
-const VIDEO = new Set(['mp4', 'webm', 'mov', 'm4v'])
-const AUDIO = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'])
+const IMAGE = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg', 'avif', 'apng', 'tif', 'tiff'])
+const VIDEO = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'avi', 'wmv'])
+const AUDIO = new Set(['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'opus', 'weba', 'oga'])
+const BINARY = new Set([
+  'zip', '7z', 'rar', 'tar', 'gz', 'bz2', 'xz', 'exe', 'dll', 'msi', 'bin', 'dat',
+  'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp',
+  'woff', 'woff2', 'ttf', 'otf', 'psd', 'ai', 'sketch',
+])
 
 /**
  * The suffix of one path, lowercased and without the dot.
@@ -37,6 +42,7 @@ export function ideViewKind(path: string): IdeViewKind {
   if (IMAGE.has(ext)) return 'image'
   if (VIDEO.has(ext)) return 'video'
   if (AUDIO.has(ext)) return 'audio'
+  if (BINARY.has(ext)) return 'binary'
   return 'text'
 }
 
@@ -76,6 +82,16 @@ export function ideMimeType(path: string): string {
     case 'm4a': return 'audio/mp4'
     case 'flac': return 'audio/flac'
     case 'aac': return 'audio/aac'
+  case 'avif': return 'image/avif'
+  case 'apng': return 'image/apng'
+  case 'tif':
+  case 'tiff': return 'image/tiff'
+  case 'mkv': return 'video/x-matroska'
+  case 'avi': return 'video/x-msvideo'
+  case 'wmv': return 'video/x-ms-wmv'
+  case 'opus': return 'audio/ogg'
+  case 'weba': return 'audio/webm'
+  case 'oga': return 'audio/ogg'
     default: return 'application/octet-stream'
   }
 }

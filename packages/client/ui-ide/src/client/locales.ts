@@ -34,6 +34,7 @@ export const zh = {
   'status.chars': '字符',
   'status.preview': '预览',
   'viewer.empty': '无法加载预览',
+  'viewer.unsupported': '此文件格式暂不支持内嵌预览',
   'viewer.html': 'HTML 预览',
   'viewer.mode.aria': '查看方式',
   'viewer.mode.source': '源代码',
@@ -56,6 +57,8 @@ export const zh = {
   'assistant.aria': '助手会话',
   'assistant.title': '助手会话',
   'assistant.empty': '选择一个会话后，这里显示它的助手对话。',
+  'assistant.select': '切换项目会话',
+  'assistant.select.empty': '暂无会话',
   'assistant.collapse': '收起助手栏',
   'assistant.expand': '展开助手栏',
 } satisfies Record<string, string>
@@ -97,6 +100,7 @@ export const en = {
   'status.chars': 'characters',
   'status.preview': 'Preview',
   'viewer.empty': 'Preview is unavailable',
+  'viewer.unsupported': 'Inline preview is not supported for this file format',
   'viewer.html': 'HTML preview',
   'viewer.mode.aria': 'View mode',
   'viewer.mode.source': 'Source',
@@ -119,6 +123,8 @@ export const en = {
   'assistant.aria': 'Assistant conversation',
   'assistant.title': 'Assistant',
   'assistant.empty': 'Pick a session to see its assistant conversation here.',
+  'assistant.select': 'Switch project conversation',
+  'assistant.select.empty': 'No conversations',
   'assistant.collapse': 'Collapse the assistant column',
   'assistant.expand': 'Expand the assistant column',
 } satisfies Record<IdeKey, string>

@@ -203,7 +203,7 @@ describe('the IDE workspace watches', () => {
       })
       // Only the file under the observed directory was asked for again.
       expect(files.read.mock.calls.at(-1)?.[1]).toBe(FILE_A)
-      expect(service.store.getSnapshot().files.find(file => file.path === OUTSIDE)?.loading).toBeUndefined()
+      expect(service.store.getSnapshot().files.find(file => file.path === OUTSIDE)?.loading).toBe(false)
     } finally {
       await watches.dispose()
       service.unbind()

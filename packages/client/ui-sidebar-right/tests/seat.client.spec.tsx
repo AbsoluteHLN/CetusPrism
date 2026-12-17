@@ -557,6 +557,19 @@ describe('RightbarSeat presentation', () => {
     expect(h.frame.closeRightbar).toHaveBeenCalled()
   })
 
+  it('starts newly mounted docked items from the closed style on first open', async () => {
+    const h = await mountSeat()
+    const getComputedStyle = window.getComputedStyle.bind(window)
+    const observed: boolean[] = []
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((item, pseudo) => {
+      observed.push(item.hasAttribute('data-sidebar-right-settling'))
+      return getComputedStyle(item, pseudo)
+    })
+    h.open()
+    expect(observed).toContain(true)
+    expect(element(h.view.container, "[data-dockkit-host='dock']").hasAttribute('data-sidebar-right-settling')).toBe(false)
+  })
+
   it('fills the viewport without replacing the content tree or releasing the wide track', async () => {
     const h = await mountSeat()
     const tab = h.open()

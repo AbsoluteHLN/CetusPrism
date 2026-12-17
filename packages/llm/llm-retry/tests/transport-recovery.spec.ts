@@ -259,6 +259,35 @@ describe('bounded retry through the real DeepSeek HTTP/SSE adapter', () => {
     expect(finalAssistantText(agent)).toBe('recovered after timeout')
   })
 
+  it('recovers when an abandoned body read never observes abort', async () => {
+    const server = await start(['success'], {
+      apiKey: 'mock-key',
+      successText: 'recovered from an ignored abort',
+    })
+    const realFetch = globalThis.fetch
+    let attempts = 0
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      attempts += 1
+      if (attempts > 1) return realFetch(input, init)
+      return Promise.resolve(new Response(
+        new ReadableStream<Uint8Array>({ start() {} }),
+        { status: 200, headers: { 'content-type': 'text/event-stream' } },
+      ))
+    })
+    context = await harness(server.baseURL, { streamIdleTimeoutMs: 50 })
+    const agent = await context.agentLoop.create(SessionId('wire-ignored-abort'), {
+      provider: 'deepseek-official',
+      model: 'mock-model',
+    })
+
+    await sendAndWait(context, agent)
+
+    expect(attempts).toBe(2)
+    expect(agent.session.snapshotEvents().filter(event => event.type === 'llm/retry').map(event => event.data.failure.code))
+      .toEqual(['TIMEOUT'])
+    expect(finalAssistantText(agent)).toBe('recovered from an ignored abort')
+  })
+
   it('stops after the configured transport retry budget is exhausted', async () => {
     const server = await start(['connection_reset', 'connection_reset', 'connection_reset'], {
       apiKey: 'mock-key',

@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-root",
-  "version": "2.1.0",
+  "version": "2.2.0-prelease-2026-12-17-A",
   "license": "MIT",
   "private": true,
   "type": "module",

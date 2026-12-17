@@ -441,11 +441,12 @@ Owns the default model selection independently of any Host or transport. Each op
 currentSelection(): ModelSelection
 
 /**
- * Save the complete default model selection. A deployment without a configuration
- * editor keeps its composition entry. Saves commit in submission order; a failed
- * save rejects its caller without blocking later saves.
+ * Save the complete default model selection. The live Config references update
+ * immediately; profile persistence is optional when a configuration editor is
+ * mounted. Saves commit in submission order; a failed write rejects its caller
+ * without blocking later saves.
  * @param next - resolved selection accepted by an entry point.
- * @returns fulfillment after the optional profile write settles.
+ * @returns fulfillment after the live entry and optional profile write settle.
  */
 async saveSelection(next: ModelSelection): Promise<void>
 ```
@@ -515,6 +516,39 @@ registerBackend(provider: BuiltinAgentBackendProvider): () => void
  * @returns DSH first, then every external backend with its current state.
  */
 @Remote('backends') remoteExportBackends(): AgentBackendCatalog
+
+/**
+ * The backend the next created session runs on.
+ *
+ * A session binds its backend when it is created, and the binding it
+ * records in its own log is what a resume reads back. This selection
+ * therefore decides what the NEXT session binds, nothing else.
+ * @returns the selected backend identity.
+ */
+currentBackend(): BuiltinAgentBackendId
+
+/**
+ * Choose the backend the next created session runs on.
+ *
+ * The pick is refused when the backend cannot start a session: the composer
+ * explains the limitation instead of recording a choice nothing would
+ * honour.
+ * @param agentBackend - requested backend identity.
+ * @returns the committed backend identity.
+ */
+@Remote('selectBackend') selectBackend(agentBackend: string): string
+
+/**
+ * The Agent driver factory for one execution backend.
+ *
+ * The native backend owns no driver factory: omitting the driver builds the
+ * factory's default React loop, which IS the DSH backend. An external
+ * backend hands the Agent lifecycle to its own runtime, and the returned
+ * factory is what the session factory binds for the session's whole life.
+ * @param backend - the backend identity.
+ * @returns the driver factory, or undefined for the native backend.
+ */
+backendDriver(backend: BuiltinAgentBackendId): AgentDriverFactory | undefined
 
 /** Register and eagerly load a definition; activation failure remains visible in the roster.
  * @param definition Parsed configuration supplied by the declaring plugin.

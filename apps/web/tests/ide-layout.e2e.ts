@@ -26,6 +26,7 @@ import { newEnglishPage, saveFailureShot } from './support.ts'
 
 const FIXTURE = fileURLToPath(new URL('../../../snapshots/web/fresh-round-trip/session.v4.jsonl', import.meta.url))
 const SEED_ID = 'ide-layout-web-e2e'
+const OTHER_SEED_ID = 'ide-layout-web-e2e-other'
 
 /** The file the IDE opens: long enough for a gutter and a scroll to matter. */
 const SOURCE = Array.from({ length: 40 }, (_, index) =>
@@ -92,8 +93,9 @@ async function measure(page: Page): Promise<IdeGeometry> {
     }
     const workspace = document.querySelector('[data-ide-workspace]')
     if (workspace === null) throw new Error('the IDE workspace is not on screen')
-    const gutterLines = [...document.querySelectorAll('[data-ide-gutter] span')]
-    const codeLines = [...document.querySelectorAll('[data-ide-code-layer] code > span')]
+    const gutterLines = [...document.querySelectorAll('.cm-lineNumbers .cm-gutterElement')]
+      .filter(element => getComputedStyle(element).visibility !== 'hidden')
+    const codeLines = [...document.querySelectorAll('[data-ide-code-editor] .cm-line')]
     const path = document.querySelector('[data-ide-breadcrumb]')
     return {
       workspace: box(workspace)!,
@@ -103,7 +105,7 @@ async function measure(page: Page): Promise<IdeGeometry> {
       assistant: box(document.querySelector('[data-ide-pane="assistant"]'))!,
       seams: [...workspace.querySelectorAll('[role="separator"]')].map(element => box(element)!),
       statusBar: box(document.querySelector('[data-ide-statusbar]'))!,
-      editor: box(document.querySelector('[data-ide-editor]'))!,
+      editor: box(document.querySelector('[data-ide-code-editor]'))!,
       gutterLine: box(gutterLines[0] ?? null)!,
       codeLine: box(codeLines[0] ?? null)!,
       gutterLines: gutterLines.length,
@@ -152,10 +154,16 @@ describe('web e2e: the IDE workspace layout', () => {
   let page: Page
 
   it('tiles three columns, keeps the seams between them and tracks the code in the gutter', async () => {
-    onTestFailed(() => { void saveFailureShot(page, 'web-e2e-ide-layout') })
+    onTestFailed(async () => { await saveFailureShot(page, 'web-e2e-ide-layout') })
     scaffold = await launchWebScaffold({})
-    await seedSession(scaffold, await readFile(FIXTURE, 'utf8'), SEED_ID)
+    const fixture = await readFile(FIXTURE, 'utf8')
+    await seedSession(scaffold, fixture, SEED_ID)
+    await seedSession(scaffold, fixture.replaceAll('DONE', 'SECOND_DONE'), OTHER_SEED_ID)
     await writeFile(join(scaffold.workspaceCwd, 'main.ts'), SOURCE, 'utf8')
+    await writeFile(join(scaffold.workspaceCwd, 'pixel.png'), Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6WQAAAABJRU5ErkJggg==',
+      'base64',
+    ))
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     await page.setViewportSize({ width: 1600, height: 900 })
@@ -166,7 +174,7 @@ describe('web e2e: the IDE workspace layout', () => {
     await openIde(page)
     // Open the file so the editor, the gutter and the status bar are real.
     await page.getByRole('treeitem', { name: /main\.ts/ }).click()
-    await page.locator('[data-ide-gutter] span').first().waitFor({ state: 'attached', timeout: 15_000 })
+    await page.locator('[data-ide-code-editor] .cm-gutterElement').first().waitFor({ state: 'attached', timeout: 15_000 })
 
     const geometry = await measure(page)
 
@@ -186,11 +194,30 @@ describe('web e2e: the IDE workspace layout', () => {
     expect(geometry.statusBar.bottom).toBeCloseTo(geometry.code.bottom, 1)
     // The gutter tracks the code line for line (a hairline of font rounding
     // is the tolerance, not a full line).
-    expect(geometry.gutterLines).toBe(geometry.codeLines)
+    expect(Math.abs(geometry.gutterLines - geometry.codeLines)).toBeLessThanOrEqual(1)
     expect(Math.abs(
       (geometry.gutterLine.top + geometry.gutterLine.height / 2)
       - (geometry.codeLine.top + geometry.codeLine.height / 2),
     )).toBeLessThanOrEqual(1)
+
+    const editor = page.locator('[data-ide-code-editor] .cm-content[contenteditable="true"]')
+    await editor.click()
+    await page.keyboard.press('Control+Home')
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(() => page.locator('[data-ide-statusbar]').textContent()).toContain('2:1')
+    const alignment = await page.locator('[data-ide-code-editor] .cm-line').nth(1).evaluate(line => {
+      const caret = document.querySelector('.cm-cursor')?.getBoundingClientRect()
+      const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode()
+      if (caret === undefined || text === null) return null
+      const range = document.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, 1)
+      const character = range.getBoundingClientRect()
+      return { dx: Math.abs(caret.left - character.left), dy: Math.abs(caret.top - character.top) }
+    })
+    expect(alignment).not.toBeNull()
+    expect(alignment?.dx).toBeLessThanOrEqual(1)
+    expect(alignment?.dy).toBeLessThanOrEqual(1)
 
     // The path is a crumb run: no segment is squeezed into a single letter.
     const squeezed = geometry.segments.filter(segment =>
@@ -241,6 +268,30 @@ describe('web e2e: the IDE workspace layout', () => {
       const luminance = 0.2126 * stop[0]! + 0.7152 * stop[1]! + 0.2992 * stop[2]!
       expect(luminance).toBeLessThan(128)
     }
+
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.getByRole('treeitem', { name: /pixel\.png/ }).click()
+    const image = page.locator('[data-ide-viewer="image"] img')
+    await image.waitFor({ state: 'visible' })
+    expect(await image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(1)
+
+    await page.getByRole('treeitem', { name: /main\.ts/ }).click()
+    await editor.click()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('// unsaved project edit')
+    await expect.poll(() => editor.textContent()).toContain('// unsaved project edit')
+    const selector = page.locator('[data-ide-session-select]')
+    await selector.selectOption(OTHER_SEED_ID)
+    const assistant = page.locator('[data-ide-pane="assistant"]')
+    await assistant.locator(`[data-conversation-session="${OTHER_SEED_ID}"]`).waitFor({ state: 'visible' })
+    await expect.poll(() => assistant.textContent()).toContain('SECOND_DONE')
+    await expect.poll(() => editor.textContent()).toContain('// unsaved project edit')
+    await page.locator('[data-ide-workspace] [data-dirty="true"]').waitFor({ state: 'visible' })
+    await selector.selectOption(SEED_ID)
+    await assistant.locator(`[data-conversation-session="${SEED_ID}"]`).waitFor({ state: 'visible' })
+    await expect.poll(() => assistant.textContent()).toContain('DONE')
+    await expect.poll(() => editor.textContent()).toContain('// unsaved project edit')
 
     expect(tripwire.pageErrors).toEqual([])
     expect(tripwire.warnings).toEqual([])

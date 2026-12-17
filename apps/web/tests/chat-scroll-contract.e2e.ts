@@ -702,7 +702,8 @@ describe('web e2e: long Chat scroll contract', () => {
       await world.page.emulateMedia({ reducedMotion: 'no-preference' })
       await openSeed(world.page, HISTORY_FIXTURE, HISTORY_FIXTURE.markers.assistant(HISTORY_FIXTURE.turns))
       await openSettings(world.page, 'en')
-      await world.page.getByRole('dialog', { name: 'Settings', exact: true })
+      const settingsDialog = world.page.getByRole('dialog', { name: 'Settings', exact: true })
+      await settingsDialog
         .getByText('Work details', { exact: true }).locator('../..')
         .getByRole('button', { name: 'Detailed', exact: true }).click()
       await world.page.getByRole('menuitem', { name: 'Standard', exact: true }).click()

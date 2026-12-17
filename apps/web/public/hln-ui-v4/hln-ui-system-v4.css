@@ -681,35 +681,9 @@ textarea[data-hln-ui-field] {
 /* ==========================================================================
    6. Scrollbars — the custom contract, never the browser default
    ========================================================================== */
-[data-hln-ui-scroll] {
-  scrollbar-width: thin;
-  scrollbar-color: var(--hln-ui-line) transparent;
-}
-
-[data-hln-ui-scroll]::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-[data-hln-ui-scroll]::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-[data-hln-ui-scroll]::-webkit-scrollbar-thumb {
-  background: var(--hln-ui-line);
-  border: 3px solid transparent;
-  background-clip: content-box;
-  border-radius: var(--hln-ui-radius-pill);
-}
-
-[data-hln-ui-scroll]::-webkit-scrollbar-thumb:hover {
-  background: var(--hln-ui-line-strong);
-  background-clip: content-box;
-}
-
-[data-hln-ui-scroll]::-webkit-scrollbar-corner {
-  background: transparent;
-}
+/* The application's ui-theme owns scrollbar geometry and material. Standard
+ * scrollbar properties must stay auto on WebKit engines so they do not disable
+ * the shared thumb hover rules. */
 
 /* ==========================================================================
    7. Resize handles — 14px hit target, 1px visible rule

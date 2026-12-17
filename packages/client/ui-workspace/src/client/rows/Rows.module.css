@@ -288,14 +288,15 @@
   transition: opacity 120ms var(--ds-ease-in-out);
 }
 
-/* The sidebar rows overlay the actions on the trailing cell, so the row keeps
-   its resting width and the timestamp stays where the user expects it. */
+/* Reserve the action strip's width so its buttons never paint over a title. */
 .sessionRow .rowActions,
 .projectRow .rowActions {
-  position: absolute;
-  inset-inline-end: 8px;
-  top: 50%;
-  translate: 0 -50%;
+  margin-inline-start: 6px;
+}
+
+.projectRow .projectText,
+.sessionRow .title {
+  padding-inline-end: 8px;
 }
 
 .projectRow:hover .rowActions,

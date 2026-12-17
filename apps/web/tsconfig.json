@@ -22,7 +22,6 @@
   // this client-registered project must not also hold them (one program
   // cannot see both sides of the cordis Context merges).
   "exclude": [
-    "tests/zcode-preset.snapshot.ts",
     "tests/cetus-motion.e2e.ts",
     "tests/cetus-settings-navigation.e2e.ts",
     "tests/cetus-v4-contract.e2e.ts",

@@ -18,10 +18,15 @@
       "types": "./lib/types/index.d.ts",
       "default": "./lib/index.js"
     },
+    "./runtime-context": {
+      "types": "./lib/types/runtime-context.d.ts",
+      "default": "./lib/runtime-context.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "lib/index.js",
+    "lib/runtime-context.js",
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",

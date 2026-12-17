@@ -220,7 +220,7 @@
 }
 
 .searchExpanded .searchInput {
-  margin-left: -2px;
+  margin-left: 0;
   opacity: 1;
   pointer-events: auto;
 }

@@ -2,7 +2,7 @@
  * The IDE center column: code editing or a read-only media preview.
  */
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MarkdownText, type MarkdownLabels } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { IdeFile } from './ide-model.ts'
 import { ideViewUsesTextRead, type IdeViewKind } from './ide-view-kind.ts'
@@ -39,6 +39,8 @@ export function IdeFilePane(props: IdeFilePaneProps): ReactNode {
   const { file, onChange, onSave, onCursor, t } = props
   const kind = file.viewKind ?? 'text'
   const [previewMode, setPreviewMode] = useState<PreviewMode>('source')
+
+  useEffect(() => { setPreviewMode('source') }, [file.path])
 
   const labels: MarkdownLabels = useMemo(() => ({
     code: { copyLabel: t('code.copy'), copiedLabel: t('code.copied') },
@@ -135,6 +137,12 @@ export function IdeFilePane(props: IdeFilePaneProps): ReactNode {
             <track kind="captions" />
           </audio>
         </div>
+      )}
+      {kind === 'binary' && (
+        <p className={css.empty}>
+          <p className={css.emptyTitle}>{t('viewer.unsupported')}</p>
+          <p className={css.emptyHint}>{file.name}</p>
+        </p>
       )}
     </div>
   )

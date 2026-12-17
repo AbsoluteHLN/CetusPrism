@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
 import { launchWebScaffold, watchConsole } from './scaffold.ts'
-import { openSettings, ZH_BROWSER_LOCALE } from './support.ts'
+import { connectFreshWorkspaceZh, openSettings, ZH_BROWSER_LOCALE } from './support.ts'
 
 it('keeps settings and expanded plugin dialogs clear of the Windows caption across fullscreen transitions', async () => {
   const scaffold = await launchWebScaffold({
@@ -23,6 +23,7 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       })
       const reopenSidebar = page.getByRole('button', { name: '打开侧边栏', exact: true })
       if (await reopenSidebar.isVisible()) await reopenSidebar.click()
+      await connectFreshWorkspaceZh(page, scaffold.workspaceCwd)
       await openSettings(page, 'zh')
       const settings = page.getByRole('dialog', { name: '设置', exact: true })
       const settingsMask = settings.locator('..').locator(':scope > [aria-hidden="true"]')
@@ -37,15 +38,23 @@ it('keeps settings and expanded plugin dialogs clear of the Windows caption acro
       expect(await page.evaluate(() => document.elementFromPoint(300, 20)?.getAttribute('role'))).toBe('presentation')
       await page.mouse.click(300, 20)
       expect(await settings.isVisible()).toBe(true)
-      await settings.getByRole('button', { name: '工作区内修改', exact: true }).click()
+      await page.keyboard.press('Escape')
+      await settings.waitFor({ state: 'hidden' })
+      if (await reopenSidebar.isVisible()) await reopenSidebar.click()
+      const access = page.locator('button[aria-label^="访问模式"]').first()
+      await access.waitFor({ state: 'visible' })
+      await access.click()
       const menu = page.getByRole('menu')
       await menu.waitFor()
-      const menuRect = await menu.boundingBox()
-      expect(menuRect?.y).toBeGreaterThanOrEqual(60)
-      expect(menuRect!.y + menuRect!.height).toBeLessThanOrEqual(588)
+      await expect.poll(async () => {
+        const rect = await menu.boundingBox()
+        return rect !== null && rect.y >= 60 && rect.y + rect.height <= 588
+      }).toBe(true)
       await page.keyboard.press('Escape')
       await menu.waitFor({ state: 'hidden' })
-      expect(await settings.isVisible()).toBe(true)
+      await settings.waitFor({ state: 'hidden' })
+      await openSettings(page, 'zh')
+      await settings.waitFor({ state: 'visible' })
       await settings.getByRole('button', { name: '关闭', exact: true }).click()
       if (await reopenSidebar.isVisible()) await reopenSidebar.click()
       await page.getByRole('navigation', { name: '全局面板' }).getByRole('button', { name: '插件', exact: true }).click()

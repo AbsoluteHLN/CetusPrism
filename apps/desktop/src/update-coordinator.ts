@@ -101,7 +101,13 @@ export class DesktopUpdateCoordinator {
   async download(version: string): Promise<DesktopUpdateState> {
     this.assertLive()
     if (this.downloaded || this.installOperation !== undefined) return this.current
-    this.downloadOperation ??= Promise.resolve().then(async () => {
+    if (this.downloadOperation !== undefined) {
+      if (this.candidate !== undefined && version !== this.candidate) {
+        throw new Error('desktop update: a different version is already downloading')
+      }
+      return this.downloadOperation
+    }
+    this.downloadOperation = Promise.resolve().then(async () => {
       await this.checkOperation
       this.assertLive()
       if (this.candidate === undefined) throw new Error('desktop update: no checked update is available')
@@ -113,11 +119,17 @@ export class DesktopUpdateCoordinator {
         this.downloadResult?.(true)
         return this.setState({ phase: 'ready', version })
       } catch (error) {
-        this.downloaded = false
-        this.downloadResult?.(false, error instanceof DesktopUpdatePreparationError ? error.kind : 'download_failed')
-        return this.setState(this.failure(error, 'download'))
+        if (!this.disposed) {
+          this.downloaded = false
+          this.downloadResult?.(false, error instanceof DesktopUpdatePreparationError ? error.kind : 'download_failed')
+          return this.setState(this.failure(error, 'download'))
+        }
+        return this.current
       }
-    }).finally(() => { this.downloadOperation = undefined })
+    }).finally(() => {
+      this.downloadOperation = undefined
+      if (this.disposed) this.updater.off('update-downloaded', this.onDownloaded)
+    })
     return this.downloadOperation
   }
 
@@ -148,10 +160,12 @@ export class DesktopUpdateCoordinator {
   dispose(): void {
     this.disposed = true
     this.updater.off('download-progress', this.onProgress)
-    this.updater.off('update-downloaded', this.onDownloaded)
     // Pending updater promises can still emit EventEmitter errors during shutdown.
     void Promise.allSettled([this.checkOperation, this.downloadOperation, this.installOperation])
-      .then(() => { this.updater.off('error', this.onError) })
+      .then(() => {
+        this.updater.off('error', this.onError)
+        this.updater.off('update-downloaded', this.onDownloaded)
+      })
   }
 
   private assertLive(): void {

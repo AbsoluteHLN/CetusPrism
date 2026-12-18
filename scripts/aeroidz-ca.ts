@@ -121,8 +121,9 @@ async function main(): Promise<void> {
       const ca = await loadCa(dir)
       const issued = issueCertificate(ca, { cn, days })
       await mkdir(out, { recursive: true })
-      await writeFile(join(out, `${cn}.key.pem`), issued.keyPem, { mode: 0o600 })
-      await writeFile(join(out, `${cn}.cert.pem`), issued.certPem)
+      const basename = cn.replace(/[/\\]+/gu, '_')
+      await writeFile(join(out, `${basename}.key.pem`), issued.keyPem, { mode: 0o600 })
+      await writeFile(join(out, `${basename}.cert.pem`), issued.certPem)
       console.log(`client certificate issued (serial ${issued.serialHex}, ${String(days)} days) → ${out}`)
       console.log('deliver the two PEM files to the device over a trusted channel; the CA file never leaves the server')
       return
@@ -130,7 +131,10 @@ async function main(): Promise<void> {
     case 'revoke': {
       const args = argsOf(rest)
       const dir = one(args, 'dir')
-      const serial = one(args, 'serial').toUpperCase().replace(/[^0-9A-F]/g, '')
+      const rawSerial = one(args, 'serial').trim()
+      const stripped = rawSerial.toLowerCase().startsWith('0x') ? rawSerial.slice(2) : rawSerial
+      const serial = stripped.toUpperCase().replace(/[^0-9A-F]/g, '')
+      if (serial.length === 0) throw new Error('serial must contain hex digits')
       const revoked = await readRevoked(dir)
       if (!revoked.includes(serial)) revoked.push(serial)
       await writeFile(revokedPath(dir), `${JSON.stringify(revoked, null, 2)}\n`)

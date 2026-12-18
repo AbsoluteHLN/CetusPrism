@@ -327,6 +327,13 @@ export function markSaved(state: IdeWorkspaceState, path: string, content: strin
   return { ...state, files }
 }
 
+export function markSavedPreservingEdits(state: IdeWorkspaceState, path: string, version: string): IdeWorkspaceState {
+  const files = state.files.map(file => (file.path === path
+    ? { ...file, version, saving: false, dirty: true, conflict: undefined }
+    : file))
+  return { ...state, files }
+}
+
 /**
  * Record a refused write: the edits stay in the editor, and the reason is shown.
  * @param state - the workspace before the change.

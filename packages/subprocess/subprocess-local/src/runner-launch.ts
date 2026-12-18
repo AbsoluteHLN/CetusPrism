@@ -148,10 +148,11 @@ export function runnerStdio(
 
 function windowsEnvironmentValue(
   env: Readonly<Record<string, string | undefined>>,
-  name: 'PATH' | 'NODEFAULTCURRENTDIRECTORYINEXEPATH',
+  name: string,
 ): string | undefined {
+  const target = name.toUpperCase()
   for (const key of Object.keys(env).sort()) {
-    if (key.toUpperCase() === name) return env[key]
+    if (key.toUpperCase() === target) return env[key]
   }
   return undefined
 }
@@ -228,15 +229,70 @@ function windowsSearchPathJoin(directory: string, name: string, cwd: string): st
   return append(append(prefix, adjustedDirectory), name)
 }
 
-function windowsExecutableNames(command: string, name: string): string[] {
+function windowsPathext(env: Readonly<Record<string, string>>, currentEnv: Readonly<Record<string, string | undefined>>): string[] {
+  const raw = windowsEnvironmentValue(env, 'PATHEXT')
+    ?? windowsEnvironmentValue(currentEnv, 'PATHEXT')
+    ?? '.COM;.EXE;.BAT;.CMD'
+  return raw.split(';').map(entry => entry.trim()).filter(entry => entry.length > 0)
+}
+
+function windowsExecutableNames(command: string, name: string, pathext: readonly string[]): string[] {
   const dot = name.indexOf('.')
   const hasExtension = dot >= 0 && dot < name.length - 1
   const separator = name.endsWith('.') ? '' : '.'
-  return [
-    ...hasExtension ? [command] : [],
-    `${command}${separator}com`,
-    `${command}${separator}exe`,
-  ]
+  const candidates = [...hasExtension ? [command] : []]
+  for (const extension of hasExtension ? [] : pathext) {
+    const suffix = extension.startsWith('.') ? extension.slice(1) : extension
+    if (suffix.length === 0) continue
+    candidates.push(`${command}${separator}${suffix}`)
+  }
+  return candidates
+}
+
+function windowsComSpec(env: Readonly<Record<string, string>>, currentEnv: Readonly<Record<string, string | undefined>>): string {
+  return windowsEnvironmentValue(env, 'ComSpec')
+    ?? windowsEnvironmentValue(currentEnv, 'ComSpec')
+    ?? 'cmd.exe'
+}
+
+function isWindowsBatchExtension(applicationName: string): boolean {
+  const lower = applicationName.toLowerCase()
+  return lower.endsWith('.bat') || lower.endsWith('.cmd')
+}
+
+/** Launch tuple after resolving a batch/cmd executable through `cmd.exe`. */
+export interface WindowsJobLaunchTarget {
+  applicationName: string
+  command: string
+  args: readonly string[]
+}
+
+/**
+ * Map a resolved batch/cmd executable to a `cmd.exe /d /s /c` launch.
+ * @param command - original target argv[0].
+ * @param args - remaining argv entries.
+ * @param applicationName - resolved executable path from PATHEXT search.
+ * @param cwd - target working directory.
+ * @param env - target environment.
+ * @param currentEnv - runner host environment.
+ * @param exists - injectable candidate probe.
+ * @returns the Job launch target suitable for `spawnCurrentTokenJobProcess`.
+ */
+export function prepareWindowsJobLaunch(
+  command: string,
+  args: readonly string[],
+  applicationName: string,
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+  currentEnv: Readonly<Record<string, string | undefined>> = process.env,
+  exists: (candidate: string) => boolean = executableCandidateExists,
+): WindowsJobLaunchTarget {
+  if (!isWindowsBatchExtension(applicationName)) {
+    return { applicationName, command, args }
+  }
+  const comspec = resolveWindowsExecutable(windowsComSpec(env, currentEnv), cwd, env, exists, currentEnv)
+    ?? windowsComSpec(env, currentEnv)
+  return { applicationName: comspec, command: comspec, args: ['/d', '/s', '/c', command, ...args] }
 }
 
 /**
@@ -271,9 +327,10 @@ export function resolveWindowsExecutable(
     roots.push(...windowsPathDirectories(path))
   }
 
+  const pathext = windowsPathext(env, currentEnv)
   for (const root of roots) {
     const base = windowsSearchPathJoin(root, name, cwd)
-    for (const candidate of windowsExecutableNames(base, name)) {
+    for (const candidate of windowsExecutableNames(base, name, pathext)) {
       if (exists(candidate)) return candidate
     }
   }

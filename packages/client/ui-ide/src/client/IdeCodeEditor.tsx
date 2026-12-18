@@ -122,7 +122,9 @@ export function IdeCodeEditor(props: IdeCodeEditorProps): ReactNode {
             EditorState.readOnly.of(initial.readOnly),
           ]),
           EditorView.updateListener.of(update => {
-            if (update.docChanged) latest.current.onChange(update.state.doc.toString())
+            if (update.docChanged && update.transactions.some(tr => tr.isUserEvent('input'))) {
+              latest.current.onChange(update.state.doc.toString())
+            }
             if (update.selectionSet || update.docChanged) {
               const head = update.state.selection.main.head
               const line = update.state.doc.lineAt(head)

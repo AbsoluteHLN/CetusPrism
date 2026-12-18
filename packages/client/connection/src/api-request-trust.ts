@@ -76,9 +76,13 @@ function isTrustedAuthority(hostUrl: URL, trustedHosts: readonly string[]): bool
   return trustedHosts.some((entry) => {
     const entryUrl = parseAuthority(entry)
     if (entryUrl === undefined) return false
-    return canonicalAuthority(entry, entryUrl) === entryUrl.hostname
-      ? entryUrl.hostname === hostUrl.hostname
-      : entryUrl.host === hostUrl.host
+    if (canonicalAuthority(entry, entryUrl) === entryUrl.hostname) {
+      return entryUrl.hostname === hostUrl.hostname
+    }
+    if (entryUrl.host === hostUrl.host) return true
+    return hostUrl.port === ''
+      && entryUrl.hostname === hostUrl.hostname
+      && (entryUrl.port === '443' || entryUrl.port === '80')
   })
 }
 

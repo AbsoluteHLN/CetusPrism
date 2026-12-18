@@ -383,11 +383,7 @@ export class AuthorizationService extends Service {
     // alone would let a flow that wrote nothing report the stale credential
     // as freshly authorized.
     const observed = { declined: false, committed: false }
-    const unwatch = this.ctx.on('credentials/record-updated', (key: CredentialKey) => {
-      if (key === flow.key) observed.committed = true
-    })
-    try {
-      const running = flow.run({
+    const running = flow.run({
         method,
         signal,
         commit: async (record) => {
@@ -397,7 +393,12 @@ export class AuthorizationService extends Service {
             throw new AuthorizationError('authorization attempt is no longer active', 'CANCELLED')
           }
           attempt.committing = true
-          await this.ctx.credentials.modifyRecord(flow.key, () => Promise.resolve(record))
+          try {
+            await this.ctx.credentials.modifyRecord(flow.key, () => Promise.resolve(record))
+            observed.committed = true
+          } finally {
+            attempt.committing = false
+          }
         },
         notify: (notice) => {
           try {
@@ -415,22 +416,19 @@ export class AuthorizationService extends Service {
           throw error
         }),
       })
-      try {
-        if (await Promise.race([running.then(() => 'ran' as const), withdrawn]) === 'withdrawn') {
-          // Nothing awaits the orphan any more, so its eventual failure has to be
-          // marked handled or it would take down the process.
-          void running.catch(() => { this.ctx.logger.debug('authorization: withdrawn flow failed after the fact') })
-          return { status: 'cancelled' }
-        }
-      } catch (error) {
-        // A withdrawn attempt and a declined prompt are outcomes, not
-        // failures: the human said no, or closed the page. Anything else is
-        // the flow failing and belongs to the caller, cause chain intact.
-        if (signal.aborted || observed.declined) return { status: 'cancelled' }
-        throw error
+    try {
+      if (await Promise.race([running.then(() => 'ran' as const), withdrawn]) === 'withdrawn') {
+        // Nothing awaits the orphan any more, so its eventual failure has to be
+        // marked handled or it would take down the process.
+        void running.catch(() => { this.ctx.logger.debug('authorization: withdrawn flow failed after the fact') })
+        return { status: 'cancelled' }
       }
-    } finally {
-      unwatch()
+    } catch (error) {
+      // A withdrawn attempt and a declined prompt are outcomes, not
+      // failures: the human said no, or closed the page. Anything else is
+      // the flow failing and belongs to the caller, cause chain intact.
+      if (signal.aborted || observed.declined) return { status: 'cancelled' }
+      throw error
     }
     if (!observed.committed) {
       throw new AuthorizationError(

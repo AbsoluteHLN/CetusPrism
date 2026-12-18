@@ -33,6 +33,7 @@ import {
   ideProjectKey,
   markConflict,
   markSaved,
+  markSavedPreservingEdits,
   markSaving,
   openFile,
   setError,
@@ -364,15 +365,21 @@ export function createIdeWorkspace(files?: IdeFilesPort): IIdeWorkspace {
       const file = state.files.find(candidate => candidate.path === path)
       if (sessionId === undefined || files === undefined || file === undefined) return
       // Nothing to write, or a write already in flight for this file.
+      if (file.truncated === true) return
       if (file.dirty !== true || file.saving === true) return
       store.set(markSaving(state, path))
       saves.get(path)?.abort()
       const controller = new AbortController()
       saves.set(path, controller)
-      void files.write(sessionId, path, file.content, file.version, controller.signal).then((result) => {
+      const submitted = file.content
+      void files.write(sessionId, path, submitted, file.version, controller.signal).then((result) => {
         if (controller.signal.aborted) return
         saves.delete(path)
-        store.set(markSaved(store.getSnapshot(), path, result.content, result.version))
+        const current = store.getSnapshot().files.find(candidate => candidate.path === path)
+        const preserved = current !== undefined && current.content !== submitted
+        store.set(preserved
+          ? markSavedPreservingEdits(store.getSnapshot(), path, result.version)
+          : markSaved(store.getSnapshot(), path, result.content, result.version))
       }).catch((error: unknown) => {
         if (controller.signal.aborted) return
         saves.delete(path)

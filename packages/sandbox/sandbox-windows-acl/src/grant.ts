@@ -30,6 +30,7 @@ import * as abi from './win32-abi.ts'
  * dispose revokes the revocable paths and frees every SID.
  */
 export class AclWriteGrant {
+  private disposed = false
   /** The write SID in SDDL string form. */
   readonly writeSid: string
   private readonly api: Win32Bindings
@@ -114,8 +115,12 @@ export class AclWriteGrant {
 
   /** Revoke every revocable grant (standing security descriptor edits stay) and free the SIDs; reports every cleanup failure. */
   dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
     const failures: unknown[] = []
-    for (const path of this.revocablePaths) {
+    const revocablePaths = [...this.revocablePaths]
+    this.revocablePaths.length = 0
+    for (const path of revocablePaths) {
       try {
         revokeWrite(this.api, path, this.sidPtr)
       } catch (error) {

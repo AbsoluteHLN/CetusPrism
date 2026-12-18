@@ -129,8 +129,19 @@ function cookieValue(headerValue: string, name: string): string | undefined {
 }
 
 /** Serialize the fixed browser-session attributes; generated names and values are cookie-safe base64url. */
-function sessionCookie(name: string, value: string, expiresAt: number, maxAgeSeconds: number): string {
-  return `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`
+function sessionCookie(
+  name: string,
+  value: string,
+  expiresAt: number,
+  maxAgeSeconds: number,
+  secure: boolean,
+): string {
+  const secureAttribute = secure ? '; Secure' : ''
+  return `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict${secureAttribute}`
+}
+
+function requestUsesTls(req: { socket: { encrypted?: boolean } }): boolean {
+  return req.socket.encrypted === true
 }
 
 function signature(secret: Buffer, body: string): Buffer {
@@ -267,7 +278,11 @@ export class BrowserAuth {
           'location': './',
           'referrer-policy': 'no-referrer',
           'set-cookie': sessionCookie(
-            cookieName(authority), value, expiresAt, Math.floor(this.maxAgeMilliseconds / 1000),
+            cookieName(authority),
+            value,
+            expiresAt,
+            Math.floor(this.maxAgeMilliseconds / 1000),
+            requestUsesTls(req),
           ),
         })
         res.end()

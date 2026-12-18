@@ -313,9 +313,12 @@ export class TerminalController extends TypertRemoteService {
   }
 
   private terminal(agent: Agent, id: WebTerminalId): BrowserTerminal {
-    const terminal = this.owners.get(agent.id)?.terminals.get(id)
-    if (terminal === undefined) throw new RemoteError('terminal/unavailable', 'Terminal no longer exists in this Session', {})
-    this.requireOpen(this.owners.get(agent.id) as OwnedSession, id)
+    const owner = this.owners.get(agent.id)
+    const terminal = owner?.terminals.get(id)
+    if (terminal === undefined || owner?.lifetime.signal.aborted === true) {
+      throw new RemoteError('terminal/unavailable', 'Terminal no longer exists in this Session', {})
+    }
+    this.requireOpen(owner, id)
     return terminal
   }
 
@@ -358,7 +361,6 @@ export class TerminalController extends TypertRemoteService {
       return new BrowserTerminal(handle, info, this.config.scrollback, this.config.maxBufferedBytes)
     } catch (error) {
       const cleanup = new TerminalRetention(this.config, handle.inspectActivity.bind(handle), async () => {
-        owner.closedIds.add(request.id)
         await handle.terminate()
         owner.allocations.delete(request.id)
       }, (cleanupError) => { this.ctx.logger.error('Browser terminal allocation cleanup failed', cleanupError) })

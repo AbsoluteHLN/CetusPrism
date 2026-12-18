@@ -318,6 +318,7 @@ class WindowsJobRunner {
       this.api = this.internals.loadWin32ProcessBindings()
       const spawned = this.internals.spawnCurrentTokenJobProcess(this.api, {
         command: launch.command,
+        ...(launch.commandLine === undefined ? {} : { commandLine: launch.commandLine }),
         applicationName: launch.applicationName,
         args: [...launch.args],
         cwd: request.cwd,

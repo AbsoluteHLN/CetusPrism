@@ -140,10 +140,6 @@ function sessionCookie(
   return `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict${secureAttribute}`
 }
 
-function requestUsesTls(req: { socket: { encrypted?: boolean } }): boolean {
-  return req.socket.encrypted === true
-}
-
 function signature(secret: Buffer, body: string): Buffer {
   return createHmac('sha256', secret).update(body).digest()
 }
@@ -282,7 +278,7 @@ export class BrowserAuth {
             value,
             expiresAt,
             Math.floor(this.maxAgeMilliseconds / 1000),
-            requestUsesTls(req),
+            req.secure === true,
           ),
         })
         res.end()

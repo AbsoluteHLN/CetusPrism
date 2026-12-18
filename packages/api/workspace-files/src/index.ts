@@ -95,6 +95,7 @@ export interface Config {
 /** One page cut from a decoded text stream. */
 interface Page {
   readonly text: string
+  readonly trailingNewline?: boolean
   /** Lines in `text`; `0` for a page past the last line. */
   readonly lines: number
   readonly eof: boolean
@@ -141,11 +142,10 @@ async function cutPage(
     }
   }
   let trailingNewline = false
-  const complete = (lineEndedWithNewline: boolean): void => {
+  const complete = (): void => {
     if (lines.length > 0) admit(1)
     lines.push(current)
     current = ''
-    if (lineEndedWithNewline) trailingNewline = true
   }
   for await (const chunk of chunks) {
     let position = 0
@@ -158,16 +158,19 @@ async function cutPage(
         current += segment
       }
       if (newline === -1) break
-      if (lineNumber >= offset) complete(true)
+      trailingNewline = true
+      if (lineNumber >= offset) complete()
       lineNumber += 1
       position = newline + 1
     }
   }
   // Only an in-page line can be pending here: earlier lines were never kept,
   // and a character past the page returned above.
-  if (current.length > 0) complete(false)
-  const text = lines.join('\n') + (trailingNewline ? '\n' : '')
-  return { text, lines: lines.length, eof: true }
+  if (current.length > 0) {
+    trailingNewline = false
+    complete()
+  }
+  return { text: lines.join('\n'), lines: lines.length, eof: true, trailingNewline }
 }
 
 /**
@@ -253,7 +256,10 @@ export class WorkspaceFiles extends TypertRemoteService {
     if (page.text.includes(NUL)) {
       throw new RemoteError('workspace-file/not-text', `"${path}" contains NUL bytes`, { path })
     }
-    return { ...this.statOf(target, info), offset, text: page.text, lines: page.lines, eof: page.eof }
+    return {
+      ...this.statOf(target, info), offset, text: page.text, lines: page.lines, eof: page.eof,
+      ...(page.eof ? { trailingNewline: page.trailingNewline === true } : {}),
+    }
   }
 
   /**

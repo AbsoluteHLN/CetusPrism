@@ -6,7 +6,7 @@ import { extname, isAbsolute } from 'node:path'
 import { inspect } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
-import { quoteArg } from '@deepseek-ai/dsh-win32-process'
+import { buildCommandLine, quoteArg } from '@deepseek-ai/dsh-win32-process'
 import { childEnv } from './spawn.ts'
 import { controlEnvironment } from './control-spawn.ts'
 import { SUBPROCESS_CONTROL_FD } from '@deepseek-ai/dsh-subprocess/control'
@@ -179,13 +179,18 @@ function windowsPathDirectories(path: string): string[] {
       start += 1
       continue
     }
-    const quote = path.charAt(start)
-    const quoted = quote === '"' || quote === "'"
-    const quoteEnd = quoted
-      ? path.indexOf(quote, start + 1)
-      : -1
-    const separator = path.indexOf(';', quoted ? quoteEnd < 0 ? path.length : quoteEnd : start)
-    const end = separator < 0 ? path.length : separator
+    let end = start
+    let quote: string | undefined
+    for (; end < path.length; end++) {
+      const character = path.charAt(end)
+      if (quote !== undefined) {
+        if (character === quote) quote = undefined
+      } else if (character === '"' || character === "'") {
+        quote = character
+      } else if (character === ';') {
+        break
+      }
+    }
     let directory = path.slice(start, end)
     if (directory.startsWith('"') || directory.startsWith("'")) directory = directory.slice(1)
     if (directory.endsWith('"') || directory.endsWith("'")) directory = directory.slice(0, -1)
@@ -257,13 +262,22 @@ function windowsComSpec(env: Readonly<Record<string, string>>, currentEnv: Reado
 }
 
 function quoteWindowsCmdToken(token: string): string {
-  if (token === '') return '""'
-  if (!/[\s"&|<>^]/u.test(token)) return token
-  return quoteArg(token)
+  const quoted = quoteArg(token)
+  const wrapped = quoted.startsWith('"') ? quoted : `"${quoted}"`
+  let escaped = ''
+  for (let index = 1; index < wrapped.length - 1; index++) {
+    const character = wrapped[index]!
+    escaped += /[\^&|<>()%\r\n]/u.test(character) ? `^${character}` : character
+  }
+  return `"${escaped}"`
 }
 
 function windowsCmdInvocation(command: string, args: readonly string[]): string {
-  return [command, ...args].map(quoteWindowsCmdToken).join(' ')
+  return `"${[command, ...args].map(quoteWindowsCmdToken).join(' ')}"`
+}
+
+function windowsCmdLaunchLine(comspec: string, invocation: string): string {
+  return buildCommandLine(comspec, ['/d', '/s', '/c', invocation])
 }
 
 function isWindowsBatchExtension(applicationName: string): boolean {
@@ -276,6 +290,7 @@ export interface WindowsJobLaunchTarget {
   applicationName: string
   command: string
   args: readonly string[]
+  readonly commandLine?: string
 }
 
 /**
@@ -303,10 +318,15 @@ export function prepareWindowsJobLaunch(
   }
   const comspec = resolveWindowsExecutable(windowsComSpec(env, currentEnv), cwd, env, exists, currentEnv)
     ?? windowsComSpec(env, currentEnv)
+  if ([command, ...args].some(token => /[\r\n]/u.test(token))) {
+    throw new TypeError('Windows batch command arguments may not contain newlines')
+  }
+  const invocation = windowsCmdInvocation(command, args)
   return {
     applicationName: comspec,
     command: comspec,
-    args: ['/d', '/s', '/c', windowsCmdInvocation(command, args)],
+    args: ['/d', '/s', '/c', invocation],
+    commandLine: windowsCmdLaunchLine(comspec, invocation),
   }
 }
 

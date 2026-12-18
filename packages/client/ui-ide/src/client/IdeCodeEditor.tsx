@@ -9,7 +9,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { EditorView, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, rectangularSelection } from '@codemirror/view'
-import { Compartment, EditorState, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete'
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { css } from '@codemirror/lang-css'
@@ -123,8 +123,8 @@ export function IdeCodeEditor(props: IdeCodeEditorProps): ReactNode {
           ]),
           EditorView.updateListener.of(update => {
             if (update.docChanged && update.transactions.some(tr => (
-              tr.docChanged && tr.annotation(Transaction.userEvent) !== undefined
-            )) {
+              tr.docChanged && (tr.isUserEvent('input') || tr.isUserEvent('delete') || tr.isUserEvent('undo') || tr.isUserEvent('redo'))
+            ))) {
               latest.current.onChange(update.state.doc.toString())
             }
             if (update.selectionSet || update.docChanged) {

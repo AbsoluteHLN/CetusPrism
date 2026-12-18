@@ -71,7 +71,7 @@ describe('the IDE code surface', () => {
   it('hands each user edit to the owner without recreating the editor', () => {
     const { onChange } = surface('ab')
     const view = editor()
-    view.dispatch({ changes: { from: 2, to: 2 }, userEvent: 'delete.backward' })
+    view.dispatch({ changes: { from: 1, to: 2 }, userEvent: 'delete.backward' })
     expect(onChange).toHaveBeenCalledWith('a')
     onChange.mockClear()
     view.dispatch({ changes: { from: 1, insert: 'b' }, userEvent: 'input.insert' })

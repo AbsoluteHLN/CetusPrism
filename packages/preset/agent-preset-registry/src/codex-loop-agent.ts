@@ -47,7 +47,7 @@ export function createCodexLoopDriver(
     new CodexLoopAgent(loopCtx, id, agentOptions, session, {
       adapter: new CodexRuntimeAdapter({
         ...adapterOptions,
-        cwd: session.header.cwd ?? adapterOptions.cwd,
+        ...(session.header.cwd === undefined ? {} : { cwd: session.header.cwd }),
       }),
       ...options,
     })

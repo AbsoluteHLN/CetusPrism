@@ -44,6 +44,7 @@ describe('workspaceFiles.read — the happy path', () => {
     expect(result.offset).toBe(1)
     expect(result.lines).toBe(2)
     expect(result.eof).toBe(true)
+    expect(result.trailingNewline).toBe(true)
     expect(result.bytes).toBe(12)
     expect(result.version.length).toBeGreaterThan(0)
     expect(result.absolutePath.endsWith('notes.txt')).toBe(true)
@@ -61,6 +62,7 @@ describe('workspaceFiles.read — the happy path', () => {
     const result = await endpoint().read(harness.scope, 'noeol.txt', {}, signal())
     expect(result.text).toBe('hello\nworld')
     expect(result.eof).toBe(true)
+    expect(result.trailingNewline).toBe(false)
   })
 
   it('returns an empty page for an empty file', async () => {

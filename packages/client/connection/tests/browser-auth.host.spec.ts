@@ -51,6 +51,26 @@ function credentials(store: RecordCredentials): CredentialProvider {
   return store as unknown as CredentialProvider
 }
 
+describe('BrowserAuth transport security', () => {
+  it('sets Secure on cookies issued over an encrypted transport', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-18T00:00:00.000Z'))
+    try {
+      const auth = await createAuth({
+        getRecord: () => Promise.resolve(undefined),
+        modifyRecord: async (_key, modify) => modify(undefined),
+      }, 7)
+      const result = response()
+      const target = new URL(auth.authenticatedUrl('http://gateway.example'))
+      expect(auth.authorizeIndex({
+        method: 'GET', url: `${target.pathname}${target.search}`, headers: { host: 'gateway.example' }, secure: true,
+      }, result.value)).toBe(false)
+      expect(result.state.headers?.['set-cookie']).toContain('; Secure')
+    } finally {
+      now.mockRestore()
+    }
+  })
+})
+
 function createAuth(
   store: RecordCredentials,
   maxAgeDays = 30,

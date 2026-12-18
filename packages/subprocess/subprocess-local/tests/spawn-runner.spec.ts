@@ -35,6 +35,7 @@ import {
 import {
   consumeRunnerSelection,
   parseRunnerTargetArgv,
+  prepareWindowsJobLaunch,
   runnerEnvironment,
   runnerInvocationAvailable,
   runnerStdio,
@@ -55,6 +56,7 @@ const scratch: string[] = []
 afterEach(() => {
   for (const path of scratch.splice(0)) rmSync(path, { recursive: true, force: true })
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 function track<T extends { directory: string }>(files: T): T {
@@ -387,59 +389,111 @@ describe('runner launch inputs', () => {
     expect(minimal).not.toHaveProperty('path')
   })
 
+  it('quotes cmd metacharacters in batch /c invocations', () => {
+    const launch = prepareWindowsJobLaunch(
+      'C:\\bin\\tool.cmd',
+      ['x&whoami'],
+      'C:\\bin\\tool.cmd',
+      'C:\\wd',
+      {},
+      { ComSpec: 'C:\\Windows\\System32\\cmd.exe', PATHEXT: '.COM;.EXE' },
+      candidate => candidate.endsWith('cmd.exe'),
+    )
+    expect(launch.args.slice(0, 3)).toEqual(['/d', '/s', '/c'])
+    expect(launch.args[3]).toBe('""C:\\bin\\tool.cmd" "x^&whoami""')
+    expect(launch.args).toHaveLength(4)
+    expect(launch.commandLine).toContain('\\"x^&whoami\\"')
+  })
+
+  it('passes batch metacharacters as one argument without executing a second command', () => {
+    if (process.platform !== 'win32') return
+    const directory = mkdtempSync(join(tmpdir(), 'dsh-batch-args-'))
+    try {
+      const script = join(directory, 'echo-args.cmd')
+      const argumentsToPass = ['x&echo INJECTED', 'x%PATH%', 'x^&echo INJECTED']
+      writeFileSync(script, '@echo off\r\n' + ['plain', ...argumentsToPass].map((_, index) =>
+        `echo arg${index + 1}=[%~${index + 1}]`).join('\r\n') + '\r\n')
+      const launch = prepareWindowsJobLaunch(
+        script, ['plain', ...argumentsToPass], script, directory, {}, { ComSpec: 'cmd.exe' },
+      )
+      const result = spawnSync(launch.command, ['/d', '/s', '/c', launch.args[3]!], {
+        cwd: directory,
+        encoding: 'utf8',
+        windowsVerbatimArguments: true,
+        shell: false,
+      })
+      expect(result.status).toBe(0)
+      expect(result.stdout).toBe(['plain', ...argumentsToPass]
+        .map((argument, index) => `arg${index + 1}=[${argument}]`).join('\r\n') + '\r\n')
+      expect(result.stdout).not.toContain('\r\nINJECTED\r\n')
+    } finally {
+      rmSync(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects newlines in batch arguments before constructing a shell command', () => {
+    expect(() => prepareWindowsJobLaunch(
+      'C:\\bin\\tool.cmd', ['first\nsecond'], 'C:\\bin\\tool.cmd', 'C:\\wd', {},
+      { ComSpec: 'C:\\Windows\\System32\\cmd.exe', PATHEXT: '.CMD' },
+    )).toThrow('may not contain newlines')
+  })
+
   it('resolves Windows executables with target-cwd and PATH search semantics', () => {
+    const environment = { PATHEXT: '.com;.exe' }
     const probed: string[] = []
     const exists = (candidate: string): boolean => {
       probed.push(candidate)
-      return candidate === 'C:\\tools\\git\\bin\\bash.exe'
+      return candidate.toLowerCase() === 'c:\\tools\\git\\bin\\bash.exe'
     }
     expect(resolveWindowsExecutable('bash', 'C:\\target', {
       Path: 'relative;"C:\\semi;colon";"C:\\tools\\git\\bin";C:\\later',
-    }, exists)).toBe('C:\\tools\\git\\bin\\bash.exe')
+      PATHEXT: '.COM;.EXE',
+    }, exists)).toBe('C:\\tools\\git\\bin\\bash.EXE')
     expect(probed).toEqual([
-      'C:\\target\\bash.com',
-      'C:\\target\\bash.exe',
-      'C:\\target\\relative\\bash.com',
-      'C:\\target\\relative\\bash.exe',
-      'C:\\semi;colon\\bash.com',
-      'C:\\semi;colon\\bash.exe',
-      'C:\\tools\\git\\bin\\bash.com',
-      'C:\\tools\\git\\bin\\bash.exe',
+      'C:\\target\\bash.COM',
+      'C:\\target\\bash.EXE',
+      'C:\\target\\relative\\bash.COM',
+      'C:\\target\\relative\\bash.EXE',
+      'C:\\semi;colon\\bash.COM',
+      'C:\\semi;colon\\bash.EXE',
+      'C:\\tools\\git\\bin\\bash.COM',
+      'C:\\tools\\git\\bin\\bash.EXE',
     ])
 
     expect(resolveWindowsExecutable('local.exe', 'C:\\target', {}, candidate =>
-      candidate === 'C:\\target\\local.exe')).toBe('C:\\target\\local.exe')
+      candidate === 'C:\\target\\local.exe', environment)).toBe('C:\\target\\local.exe')
     expect(resolveWindowsExecutable('tool', 'C:\\target', {
       PATH: 'C:\\bin',
     }, candidate => candidate === 'C:\\bin\\tool.com', {
+      ...environment,
       NoDefaultCurrentDirectoryInExePath: '1',
     })).toBe('C:\\bin\\tool.com')
     expect(resolveWindowsExecutable('tool', 'C:\\target', {
       PATH: 'D:relative',
-    }, candidate => candidate === 'D:relative\\tool.exe')).toBe('D:relative\\tool.exe')
+    }, candidate => candidate === 'D:relative\\tool.exe', environment)).toBe('D:relative\\tool.exe')
     expect(resolveWindowsExecutable('tool.', 'C:\\target', {}, candidate =>
-      candidate === 'C:\\target\\tool.exe')).toBe('C:\\target\\tool.exe')
-    expect(resolveWindowsExecutable('.\\missing', 'C:\\target', {}, () => false))
+      candidate === 'C:\\target\\tool.exe', environment)).toBe('C:\\target\\tool.exe')
+    expect(resolveWindowsExecutable('.\\missing', 'C:\\target', {}, () => false, environment))
       .toBeUndefined()
 
     expect(resolveWindowsExecutable('tool', 'C:\\target', {
       PATH: ';;C:\\bin',
-    }, candidate => candidate === 'C:\\bin\\tool.exe')).toBe('C:\\bin\\tool.exe')
+    }, candidate => candidate === 'C:\\bin\\tool.exe', environment)).toBe('C:\\bin\\tool.exe')
     expect(resolveWindowsExecutable('tool', 'C:\\target', {
       PATH: '"";C:\\bin',
-    }, candidate => candidate === 'C:\\bin\\tool.exe')).toBe('C:\\bin\\tool.exe')
+    }, candidate => candidate === 'C:\\bin\\tool.exe', environment)).toBe('C:\\bin\\tool.exe')
     expect(resolveWindowsExecutable('tool', 'C:\\target', {
       PATH: '"unterminated',
-    }, candidate => candidate === 'C:\\target\\unterminated\\tool.exe'))
+    }, candidate => candidate === 'C:\\target\\unterminated\\tool.exe', environment))
       .toBe('C:\\target\\unterminated\\tool.exe')
     expect(resolveWindowsExecutable('\\\\server\\share\\tool', 'C:\\target', {}, candidate =>
-      candidate === '\\\\server\\share\\tool.exe')).toBe('\\\\server\\share\\tool.exe')
+      candidate === '\\\\server\\share\\tool.exe', environment)).toBe('\\\\server\\share\\tool.exe')
     expect(resolveWindowsExecutable('\\tools\\tool', 'C:\\target', {}, candidate =>
-      candidate === 'C:\\tools\\tool.exe')).toBe('C:\\tools\\tool.exe')
+      candidate === 'C:\\tools\\tool.exe', environment)).toBe('C:\\tools\\tool.exe')
     expect(resolveWindowsExecutable('C:tools\\tool', 'C:\\target', {}, candidate =>
-      candidate === 'C:\\target\\tools\\tool.exe')).toBe('C:\\target\\tools\\tool.exe')
+      candidate === 'C:\\target\\tools\\tool.exe', environment)).toBe('C:\\target\\tools\\tool.exe')
 
-    const noSearchEnvironment = { NoDefaultCurrentDirectoryInExePath: '1' }
+    const noSearchEnvironment = { ...environment, NoDefaultCurrentDirectoryInExePath: '1' }
     expect(resolveWindowsExecutable('missing', 'C:\\target', {}, () => false, noSearchEnvironment))
       .toBeUndefined()
     expect(resolveWindowsExecutable('missing.cmd', 'C:\\target', {}, () => false, noSearchEnvironment))

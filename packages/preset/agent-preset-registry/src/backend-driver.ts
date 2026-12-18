@@ -14,7 +14,6 @@
 
 import type { AgentDriverFactory } from '@deepseek-ai/dsh-agent'
 import type { ExternalRuntimeId } from './external-runtime.ts'
-import { CodexRuntimeAdapter } from './external-runtime-codex.ts'
 import { createCodexLoopDriver } from './codex-loop-agent.ts'
 import { createPiCoreDriver } from './pi-core-driver.ts'
 import { createZCodeCoreDriver } from './zcode-core-driver.ts'
@@ -53,5 +52,5 @@ export function externalBackendDriver(
   if (id === 'zcode') {
     return createZCodeCoreDriver()
   }
-  return createCodexLoopDriver(new CodexRuntimeAdapter(shared))
+  return createCodexLoopDriver(shared)
 }

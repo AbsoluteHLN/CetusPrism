@@ -206,6 +206,7 @@ function transformReleasedRun(
     flushBuffered(state, state.pending, context)
   }
   state.pending ??= { group: attemptGroup(run.turn, run.step), afterLastChunk: [] }
+  assertAttemptCut(state, state.pending.group, run.firstSeq)
   assertAttemptRange(state, run.firstSeq, run.lastSeq)
   flushAccumulator(state.pending.group)
   appendStreamRecord(

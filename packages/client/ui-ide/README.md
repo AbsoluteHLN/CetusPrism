@@ -59,7 +59,7 @@ The middle column is an EDITOR, not a picture of a file. `IdeCodeEditor` uses Co
 - The line numbers do not clip. CodeMirror's gutter measures the document's line count and scrolls with the text.
 - The code fills the column. There is no floating card inside the pane and no margin around the text: the pane IS the code.
 
-Ctrl+S (Cmd+S) writes the file back, and Tab inserts two spaces instead of leaving the surface. The caret's line and column are reported to the status bar, which sits under the code it describes.
+Ctrl+S (Cmd+S) writes the file back, and Tab inserts two spaces instead of leaving the surface. Typing, deletion, undo and redo notify the workspace model; programmatic reloads do not overwrite the user's edit history. The caret's line and column are reported to the status bar, which sits under the code it describes.
 
 The center column also previews markdown and sandboxed HTML. Images, PDF, video and audio open through binary reads and native browser media elements. Additional browser-supported suffixes include AVIF, TIFF, Matroska, AVI, WMV and Opus. Known binary formats such as archives, Office documents and executables show an unsupported-preview message instead of being decoded as text.
 

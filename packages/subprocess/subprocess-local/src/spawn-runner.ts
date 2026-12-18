@@ -32,6 +32,7 @@ import type {
 } from './runner-protocol.ts'
 import {
   parseRunnerTargetArgv,
+  prepareWindowsJobLaunch,
   resolveWindowsExecutable,
   SUBPROCESS_RUNNER_ENV,
   WINDOWS_RUNNER_SELECTION,
@@ -306,11 +307,20 @@ class WindowsJobRunner {
         }, 0)
         return
       }
+      const launch = prepareWindowsJobLaunch(
+        command as string,
+        args,
+        applicationName,
+        request.cwd,
+        request.env,
+        { ...this.host.env },
+      )
       this.api = this.internals.loadWin32ProcessBindings()
       const spawned = this.internals.spawnCurrentTokenJobProcess(this.api, {
-        command: command as string,
-        applicationName,
-        args,
+        command: launch.command,
+        ...(launch.commandLine === undefined ? {} : { commandLine: launch.commandLine }),
+        applicationName: launch.applicationName,
+        args: [...launch.args],
         cwd: request.cwd,
         env: request.env,
         stdio: { stdin: 4, stdout: 5, stderr: 6, ...request.control === 'pipe' ? { control: SUBPROCESS_CONTROL_FD } : {} },

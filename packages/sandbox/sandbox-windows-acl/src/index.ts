@@ -374,9 +374,12 @@ export class AclSandbox {
       return {
         pid: native.pid,
         wait: async () => {
-          exitCodePromise ??= Promise.resolve(waitForExit(api, native.process))
+          exitCodePromise ??= (async () => {
+            const exitCode = waitForExit(api, native.process)
+            if (api.closeHandle(native.job) === 0) throwLastError(api, 'CloseHandle', 'kill-on-close job')
+            return exitCode
+          })()
           const exitCode = await exitCodePromise
-          if (api.closeHandle(native.job) === 0) throwLastError(api, 'CloseHandle', 'kill-on-close job')
           return { stdout: Buffer.alloc(0), stderr: Buffer.alloc(0), exitCode }
         },
       }

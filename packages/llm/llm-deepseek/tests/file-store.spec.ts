@@ -548,6 +548,43 @@ describe('DeepSeekFileStore', () => {
     expect([...deleted]).toEqual(['file-api-oldest', 'file-api-next'])
   })
 
+  it('drops local index mappings when quota recovery deletes remote files', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-file-store-'))
+    roots.push(dir)
+    const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        const id = requestUrl(input).split('/').at(-1)
+        return new Response(JSON.stringify({ id, type: 'file_deleted' }), { status: 200 })
+      }
+      return new Response(JSON.stringify({
+        data: [{
+          id: 'file-api-oldest',
+          type: 'file',
+          size_bytes: 3,
+          created_at: new Date(NOW).toISOString(),
+          filename: 'dsh-owned.png',
+          mime_type: 'image/png',
+        }],
+        has_more: false,
+      }), { status: 200 })
+    }) as typeof fetch
+    const index = new DeepSeekUploadIndex(join(dir, 'index.json'))
+    const scope = deepSeekFileScope(CONNECTION.baseURL, CONNECTION.headers['x-api-key'] as string)
+    const variantId = ImageVariantId(`sha256:${'c'.repeat(64)}`)
+    await index.commit({
+      scope,
+      attachmentId: AttachmentId(`sha256:${'d'.repeat(64)}`),
+      variantId,
+      fileId: DeepSeekFileId('file-api-oldest'),
+      bytes: 3,
+      createdAt: NOW,
+      expiresAt: NOW + 60_000,
+    }, NOW, 0)
+    const store = new DeepSeekFileStore({ index, now: () => NOW, fetch: fetchImpl })
+    await expect(store.reclaimOldestOwned(CONNECTION, 1)).resolves.toBe(1)
+    await expect(index.get(scope, variantId, NOW, 0)).resolves.toBeUndefined()
+  })
+
   it('stops pagination when a page omits or repeats its cursor', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dsh-file-store-'))
     roots.push(dir)

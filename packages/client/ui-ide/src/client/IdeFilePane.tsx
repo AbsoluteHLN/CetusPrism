@@ -97,6 +97,7 @@ export function IdeFilePane(props: IdeFilePaneProps): ReactNode {
             <IdeCodeEditor
               content={file.content}
               language={file.language}
+              readOnly={file.truncated === true}
               onChange={onChange}
               onSave={onSave}
               {...(onCursor !== undefined ? { onCursor } : {})}

@@ -313,7 +313,11 @@ export class DeepSeekFileStore {
       if (!page.hasMore || page.lastId === undefined || page.lastId === after) break
       after = page.lastId
     }
-    for (const file of owned) await client.delete(file.id, signal)
+    const scope = fileScope(connection)
+    for (const file of owned) {
+      await client.delete(file.id, signal)
+      await this.index.removeFileIds(scope, [file.id])
+    }
     return owned.length
   }
 

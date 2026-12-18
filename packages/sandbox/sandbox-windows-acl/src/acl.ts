@@ -289,11 +289,13 @@ function hasExactEntry(acl: NativePtr, aceType: number, inheritance: number, mas
   if (aclSize < 8 || aclSize > 1_048_576) return false // implausible: fall back to the merge path
   let offset = 8 // the first ACE follows the 8-byte ACL header
   for (let index = 0; index < aceCount; index++) {
+    if (offset + 4 > aclSize) return false // implausible: fall back to the merge path
     // ACE_HEADER: AceType@0, AceFlags@1, AceSize@2 (WORD); Mask@4, inline SID@8.
     const aceSize = decodeUint16At(acl, offset + 2)
     if (aceSize < 8 || offset + aceSize > aclSize) return false // implausible: fall back to the merge path
+    const inheritedAce = 0x10
     const exact = decodeUint8At(acl, offset) === aceType
-      && decodeUint8At(acl, offset + 1) === inheritance
+      && (decodeUint8At(acl, offset + 1) & ~inheritedAce) === (inheritance & ~inheritedAce)
       && decodeUint32At(acl, offset + 4) === mask
     if (exact && sameSidAt(acl, offset + 8, sidPtr, 0)) return true
     offset += aceSize
@@ -337,11 +339,12 @@ function hasExactDeny(oldAcl: NativePtr, worldSidPtr: NativePtr): boolean {
 function hasForeignGrant(oldAcl: NativePtr, sidPtr: NativePtr): boolean {
   const aclSize = decodeUint16At(oldAcl, 2)
   const aceCount = decodeUint16At(oldAcl, 4)
-  if (aclSize < 8 || aclSize > 1_048_576) return false // implausible: leave the label alone
+  if (aclSize < 8 || aclSize > 1_048_576) return true // implausible: keep the shared label
   let offset = 8
   for (let index = 0; index < aceCount; index++) {
+    if (offset + 4 > aclSize) return true // implausible: keep the shared label
     const aceSize = decodeUint16At(oldAcl, offset + 2)
-    if (aceSize < 8 || offset + aceSize > aclSize) return false // implausible: leave the label alone
+    if (aceSize < 8 || offset + aceSize > aclSize) return true // implausible: keep the shared label
     const isGrant = decodeUint8At(oldAcl, offset) === abi.ACCESS_ALLOWED_ACE_TYPE
       && decodeUint32At(oldAcl, offset + 4) === abi.GRANT_MASK
     if (isGrant && !sameSidAt(oldAcl, offset + 8, sidPtr, 0)) return true

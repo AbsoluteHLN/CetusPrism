@@ -133,7 +133,7 @@ export function apply(ctx: Context, config: Config): void {
       res,
       distRoot,
       distIndex,
-      () => ctx.connection.authorizeIndex(req, res),
+      () => ctx.connection.authorizeIndex({ ...req, secure: 'encrypted' in req.socket && req.socket.encrypted === true }, res),
       renderIndex,
     )
   }), 'frontend-static: fallback seat')

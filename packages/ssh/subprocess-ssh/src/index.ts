@@ -276,8 +276,11 @@ export class SshSubprocessRuntime extends SubprocessRuntime {
     spec.signal?.throwIfAborted()
     const handle = new RemoteProcess(this.ctx.ssh, spec)
     this.live.add(handle)
-    void handle.done.then(() => handle.waitForExit()).then(() => handle.streamsClosed)
-      .then(() => { this.live.delete(handle) }).catch(() => {})
+    void handle.done
+      .then(() => handle.waitForExit())
+      .then(() => handle.streamsClosed)
+      .catch(() => {})
+      .finally(() => { this.live.delete(handle) })
     return handle
   }
 

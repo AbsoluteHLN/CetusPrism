@@ -35,6 +35,7 @@ import {
 import {
   consumeRunnerSelection,
   parseRunnerTargetArgv,
+  prepareWindowsJobLaunch,
   runnerEnvironment,
   runnerInvocationAvailable,
   runnerStdio,
@@ -385,6 +386,21 @@ describe('runner launch inputs', () => {
     expect(minimal).not.toHaveProperty('code')
     expect(minimal).not.toHaveProperty('syscall')
     expect(minimal).not.toHaveProperty('path')
+  })
+
+  it('quotes cmd metacharacters in batch /c invocations', () => {
+    const launch = prepareWindowsJobLaunch(
+      'C:\\bin\\tool.cmd',
+      ['x&whoami'],
+      'C:\\bin\\tool.cmd',
+      'C:\\wd',
+      {},
+      { ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
+      candidate => candidate.endsWith('cmd.exe'),
+    )
+    expect(launch.args.slice(0, 3)).toEqual(['/d', '/s', '/c'])
+    expect(launch.args[3]).toBe('C:\\bin\\tool.cmd "x&whoami"')
+    expect(launch.args).toHaveLength(4)
   })
 
   it('resolves Windows executables with target-cwd and PATH search semantics', () => {

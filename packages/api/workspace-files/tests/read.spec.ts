@@ -56,6 +56,13 @@ describe('workspaceFiles.read — the happy path', () => {
     expect(result.text).toBe('export {}')
   })
 
+  it('does not append a trailing newline when the file has none', async () => {
+    await writeFile(join(workspace, 'noeol.txt'), 'hello\nworld', 'utf8')
+    const result = await endpoint().read(harness.scope, 'noeol.txt', {}, signal())
+    expect(result.text).toBe('hello\nworld')
+    expect(result.eof).toBe(true)
+  })
+
   it('returns an empty page for an empty file', async () => {
     await writeFile(join(workspace, 'empty.txt'), '', 'utf8')
     const result = await endpoint().read(harness.scope, 'empty.txt', {}, signal())

@@ -141,11 +141,11 @@ async function cutPage(
     }
   }
   let trailingNewline = false
-  const complete = (): void => {
+  const complete = (lineEndedWithNewline: boolean): void => {
     if (lines.length > 0) admit(1)
     lines.push(current)
     current = ''
-    trailingNewline = true
+    if (lineEndedWithNewline) trailingNewline = true
   }
   for await (const chunk of chunks) {
     let position = 0
@@ -157,21 +157,15 @@ async function cutPage(
         admit(Buffer.byteLength(segment, 'utf8'))
         current += segment
       }
-      if (newline === -1) {
-        trailingNewline = false
-        break
-      }
-      if (lineNumber >= offset) complete()
+      if (newline === -1) break
+      if (lineNumber >= offset) complete(true)
       lineNumber += 1
       position = newline + 1
     }
   }
   // Only an in-page line can be pending here: earlier lines were never kept,
   // and a character past the page returned above.
-  if (current.length > 0) {
-    trailingNewline = false
-    complete()
-  }
+  if (current.length > 0) complete(false)
   const text = lines.join('\n') + (trailingNewline ? '\n' : '')
   return { text, lines: lines.length, eof: true }
 }

@@ -6,6 +6,7 @@ import { extname, isAbsolute } from 'node:path'
 import { inspect } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+import { quoteArg } from '@deepseek-ai/dsh-win32-process'
 import { childEnv } from './spawn.ts'
 import { controlEnvironment } from './control-spawn.ts'
 import { SUBPROCESS_CONTROL_FD } from '@deepseek-ai/dsh-subprocess/control'
@@ -255,6 +256,16 @@ function windowsComSpec(env: Readonly<Record<string, string>>, currentEnv: Reado
     ?? 'cmd.exe'
 }
 
+function quoteWindowsCmdToken(token: string): string {
+  if (token === '') return '""'
+  if (!/[\s"&|<>^]/u.test(token)) return token
+  return quoteArg(token)
+}
+
+function windowsCmdInvocation(command: string, args: readonly string[]): string {
+  return [command, ...args].map(quoteWindowsCmdToken).join(' ')
+}
+
 function isWindowsBatchExtension(applicationName: string): boolean {
   const lower = applicationName.toLowerCase()
   return lower.endsWith('.bat') || lower.endsWith('.cmd')
@@ -292,7 +303,11 @@ export function prepareWindowsJobLaunch(
   }
   const comspec = resolveWindowsExecutable(windowsComSpec(env, currentEnv), cwd, env, exists, currentEnv)
     ?? windowsComSpec(env, currentEnv)
-  return { applicationName: comspec, command: comspec, args: ['/d', '/s', '/c', command, ...args] }
+  return {
+    applicationName: comspec,
+    command: comspec,
+    args: ['/d', '/s', '/c', windowsCmdInvocation(command, args)],
+  }
 }
 
 /**

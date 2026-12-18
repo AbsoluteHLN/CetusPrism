@@ -762,6 +762,11 @@ export class LocalPtySession implements TerminalBackendSession {
         && error.message.includes('cannot resolve foreground process group')
       if (this.active === operation && !this.closing && !transientForeground) {
         this.onTransportFailure(error)
+        return
+      }
+      if (this.active === operation && !this.closing && transientForeground) {
+        this.pollingReady = operation
+        this.schedulePoll(operation, 0)
       }
       return
     } finally {

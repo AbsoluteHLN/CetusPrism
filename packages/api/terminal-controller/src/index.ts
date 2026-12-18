@@ -315,7 +315,7 @@ export class TerminalController extends TypertRemoteService {
   private terminal(agent: Agent, id: WebTerminalId): BrowserTerminal {
     const owner = this.owners.get(agent.id)
     const terminal = owner?.terminals.get(id)
-    if (terminal === undefined || owner?.lifetime.signal.aborted === true) {
+    if (terminal === undefined || owner === undefined || owner.lifetime.signal.aborted) {
       throw new RemoteError('terminal/unavailable', 'Terminal no longer exists in this Session', {})
     }
     this.requireOpen(owner, id)

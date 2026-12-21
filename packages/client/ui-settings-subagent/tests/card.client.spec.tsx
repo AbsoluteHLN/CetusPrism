@@ -73,6 +73,7 @@ function renderSubagent(
     useTeamModelRestrictionCard: bindSnapshotSelector(createSnapshotStore<TeamModelRestrictionState>({
       ...settled, available: false, candidates: [], catalogStatus: 'idle', catalogPartial: false,
       defaultModelKey: '', conflicted: false, globalEnabled: false,
+      effortOptions: [], backendOptions: [], presetOptions: [], directoryStatus: 'idle',
     })),
   } as SubagentCardProps
   render(<SubagentCard {...props} />)

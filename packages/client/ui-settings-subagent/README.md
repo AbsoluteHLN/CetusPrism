@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Open **Settings → Agent Teams** to set delegation limits, authorize subagent models, and restrict Team models and their default. The page groups `subagent`, `subagent-model-selection-settings`, and `agent-team` under one save; it exists while the Host serves any of them and shows the available sections.
+Open **Settings → Agent Teams** to set delegation limits, authorize subagent models, and restrict Team models, default routes, reasoning efforts, execution backends, and preset ids. The page groups `subagent`, `subagent-model-selection-settings`, and `agent-team` under one save; it exists while the Host serves any of them and shows the available sections.
 
 ## Table of Contents
 

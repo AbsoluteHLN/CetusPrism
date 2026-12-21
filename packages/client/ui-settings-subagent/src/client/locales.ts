@@ -24,6 +24,11 @@ export type SubagentSettingsLocaleKey =
   | 'teamModelRestrictionHostRequired' | 'teamModelRestrictionHostDenied'
   | 'teamModelRestrictionEmpty' | 'teamModelRestrictionDefault' | 'teamModelRestrictionNoDefault'
   | 'teamModelRestrictionInvalid'
+  | 'teamModelRestrictionEfforts' | 'teamModelRestrictionEffortsHelp' | 'teamModelRestrictionEffortsEmpty'
+  | 'teamModelRestrictionBackends' | 'teamModelRestrictionBackendsHelp' | 'teamModelRestrictionBackendsEmpty'
+  | 'teamModelRestrictionPresets' | 'teamModelRestrictionPresetsHelp' | 'teamModelRestrictionPresetsEmpty'
+  | 'teamModelRestrictionUnregisteredEffort' | 'teamModelRestrictionUnregisteredBackend'
+  | 'teamModelRestrictionUnregisteredPreset'
 
 /** English copy. */
 export const en: Record<SubagentSettingsLocaleKey, string> = {
@@ -70,7 +75,19 @@ export const en: Record<SubagentSettingsLocaleKey, string> = {
   teamModelRestrictionEmpty: 'No shared-authorized model routes are currently available.',
   teamModelRestrictionDefault: 'Default model for new Team members',
   teamModelRestrictionNoDefault: 'Inherit the Lead route when allowed',
-  teamModelRestrictionInvalid: 'Remove routes that are no longer shared-authorized, or clear the default before saving.',
+  teamModelRestrictionInvalid: 'Remove routes that are no longer shared-authorized, clear unregistered range entries, or clear the default before saving.',
+  teamModelRestrictionEfforts: 'Allowed reasoning efforts',
+  teamModelRestrictionEffortsHelp: 'Optional Team-only ceiling on reasoning effort ids. Empty means no extra limit. Options come from models in the Team list above (or the shared allowlist when the Team list is empty).',
+  teamModelRestrictionEffortsEmpty: 'No reasoning efforts are advertised for the current model scope.',
+  teamModelRestrictionBackends: 'Allowed execution backends',
+  teamModelRestrictionBackendsHelp: 'Optional limit on spawn/fork backends (for example spawn or fork). Empty means no extra limit.',
+  teamModelRestrictionBackendsEmpty: 'No subagent execution backends are registered.',
+  teamModelRestrictionPresets: 'Allowed agent presets',
+  teamModelRestrictionPresetsHelp: 'Optional limit on preset ids recorded for teammates. Empty means no extra limit. Applying a preset to a child session still follows the product boundary documented for Agent Teams.',
+  teamModelRestrictionPresetsEmpty: 'No agent presets are registered.',
+  teamModelRestrictionUnregisteredEffort: 'No longer advertised',
+  teamModelRestrictionUnregisteredBackend: 'Not registered',
+  teamModelRestrictionUnregisteredPreset: 'Not registered',
 }
 
 /** Simplified Chinese copy. */
@@ -118,7 +135,19 @@ export const zh: Record<SubagentSettingsLocaleKey, string> = {
   teamModelRestrictionEmpty: '当前没有通用授权的模型路由。',
   teamModelRestrictionDefault: '新团队成员默认模型',
   teamModelRestrictionNoDefault: '符合限制时继承 Lead 模型',
-  teamModelRestrictionInvalid: '请移除已不在通用允许列表的模型，或清除默认模型后再保存。',
+  teamModelRestrictionInvalid: '请移除已不在通用允许列表的模型、未注册的范围项，或清除默认模型后再保存。',
+  teamModelRestrictionEfforts: '允许的推理档位',
+  teamModelRestrictionEffortsHelp: '可选的团队专属推理档位上限；留空表示不额外限制。选项来自上方团队模型（团队列表为空时来自通用允许列表）所公布模型的档位。',
+  teamModelRestrictionEffortsEmpty: '当前模型范围内没有可用的推理档位。',
+  teamModelRestrictionBackends: '允许的执行后端',
+  teamModelRestrictionBackendsHelp: '可选的 spawn/fork 等执行后端上限；留空表示不额外限制。',
+  teamModelRestrictionBackendsEmpty: '当前没有已注册的子智能体执行后端。',
+  teamModelRestrictionPresets: '允许的 Agent 预设',
+  teamModelRestrictionPresetsHelp: '可选的预设 id 上限（记录在团队成员上）；留空表示不额外限制。子会话实际编排仍受 Agent Teams 产品边界约束。',
+  teamModelRestrictionPresetsEmpty: '当前没有已注册的 Agent 预设。',
+  teamModelRestrictionUnregisteredEffort: '已不再公布',
+  teamModelRestrictionUnregisteredBackend: '未注册',
+  teamModelRestrictionUnregisteredPreset: '未注册',
 }
 
 /**

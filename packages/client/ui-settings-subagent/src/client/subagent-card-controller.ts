@@ -21,12 +21,19 @@ const EMPTY_TEAM_MODEL_STATE: TeamModelRestrictionState = {
   catalogStatus: 'idle',
   catalogPartial: false,
   defaultModelKey: '',
+  effortOptions: [],
+  backendOptions: [],
+  presetOptions: [],
+  directoryStatus: 'idle',
 }
 
 const EMPTY_TEAM_MODEL_FACE: TeamModelRestrictionFace = {
   hooks: { teamModelRestrictionCard: createSnapshotStore(EMPTY_TEAM_MODEL_STATE) },
   toggleModel: () => {},
   setDefault: () => {},
+  toggleEffort: () => {},
+  toggleBackend: () => {},
+  togglePreset: () => {},
   retryCatalog: () => {},
   save: () => {},
   discard: () => {},
@@ -42,6 +49,9 @@ export interface SubagentCardFace {
   retryCatalog: SubagentModelSelectionCardFace['retryCatalog']
   toggleTeamModel: TeamModelRestrictionFace['toggleModel']
   setTeamDefault: TeamModelRestrictionFace['setDefault']
+  toggleTeamEffort: TeamModelRestrictionFace['toggleEffort']
+  toggleTeamBackend: TeamModelRestrictionFace['toggleBackend']
+  toggleTeamPreset: TeamModelRestrictionFace['togglePreset']
   retryTeamCatalog: TeamModelRestrictionFace['retryCatalog']
   /** Save valid drafts through their owning namespace controllers. */
   save: () => void
@@ -95,6 +105,9 @@ export function subagentCardFace(
     retryCatalog: models.retryCatalog,
     toggleTeamModel: teamModels.toggleModel,
     setTeamDefault: teamModels.setDefault,
+    toggleTeamEffort: teamModels.toggleEffort,
+    toggleTeamBackend: teamModels.toggleBackend,
+    toggleTeamPreset: teamModels.togglePreset,
     retryTeamCatalog: teamModels.retryCatalog,
     save: () => {
       const limitState = limits.hooks.subagentLimitsCard.getSnapshot()

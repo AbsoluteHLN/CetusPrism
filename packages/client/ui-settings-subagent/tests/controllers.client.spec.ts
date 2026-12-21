@@ -53,17 +53,43 @@ function modelsApi(options: {
   groups?: readonly {
     id: string
     name: string
-    models: readonly { id: string; name: string }[]
+    models: readonly {
+      id: string
+      name: string
+      reasoning?: { efforts: readonly { id: string; name: string }[] }
+    }[]
   }[]
   failures?: readonly { id: string; name: string; message: string }[]
   error?: string
+  providers?: readonly string[]
+  presets?: readonly { id: string }[]
 } = {}) {
   const models = vi.fn(() => Promise.resolve({
     ...(options.error === undefined
       ? { ok: true as const, value: { groups: options.groups ?? [], failures: options.failures ?? [] } }
       : { ok: false as const, error: new RemoteError('gateway/internal', options.error, {}) }),
   }))
-  return { ctx: ctxWith({ session: { modelCatalog: models } }), models }
+  const listProviders = vi.fn(() => Promise.resolve({
+    ok: true as const,
+    value: { providers: options.providers ?? ['spawn', 'fork'] },
+  }))
+  const list = vi.fn(() => Promise.resolve({
+    ok: true as const,
+    value: { presets: (options.presets ?? [{ id: 'standard' }]).map((row, index) => ({
+      id: row.id,
+      isDefault: index === 0,
+    })) },
+  }))
+  return {
+    ctx: ctxWith({
+      session: { modelCatalog: models },
+      subagents: { listProviders },
+      agentPresets: { list },
+    }),
+    models,
+    listProviders,
+    list,
+  }
 }
 
 function deferred<T>() {
@@ -554,12 +580,17 @@ describe('TeamModelRestrictionCardController', () => {
     expect(state().dirty).toBe(false)
     face.toggleModel('alpha\0fast')
     face.setDefault('alpha:fast')
+    face.toggleBackend('spawn')
+    face.togglePreset('standard')
     face.save()
 
     await vi.waitFor(() => { expect(state().saving).toBe(false) })
     expect(team.mutate).toHaveBeenCalledWith([
       { op: 'set', path: ['allowedModels'], value: [{ provider: 'alpha', model: 'fast' }] },
       { op: 'set', path: ['defaultModel'], value: { provider: 'alpha', model: 'fast' } },
+      { op: 'set', path: ['allowedEfforts'], value: [] },
+      { op: 'set', path: ['allowedBackends'], value: ['spawn'] },
+      { op: 'set', path: ['allowedPresets'], value: ['standard'] },
     ], 7)
     expect(team.scope.getSnapshot().value).toMatchObject({
       allowedModels: [{ provider: 'alpha', model: 'fast' }],

@@ -545,6 +545,15 @@ export class SubagentRuntime extends TypertRemoteService {
   }
 
   /**
+   * Names every registered execution backend for Team range settings and spawn validation.
+   * @returns provider names in insertion order.
+   */
+  @Remote('listProviders')
+  listProvidersRemote(): { providers: readonly string[] } {
+    return { providers: this.list() }
+  }
+
+  /**
    * Establish a published child on the named provider. Capability and semantic
    * checks run before delegation. Provider ownership lasts until its promise
    * fulfills; a rejection therefore has no run for the caller to dispose and

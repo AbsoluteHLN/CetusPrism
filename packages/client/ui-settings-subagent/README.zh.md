@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概述
 
-打开**设置 → 智能体团队**，即可设置委派限制、授权子智能体模型，以及限制团队模型和默认模型。页面把 `subagent`、`subagent-model-selection-settings` 与 `agent-team` 收在一次保存之下；Host 服务其中任一命名空间时页面就存在，并只显示可用部分。
+打开**设置 → 智能体团队**，即可设置委派限制、授权子智能体模型，以及限制团队模型、默认模型、推理档位、执行后端与 Agent 预设白名单。页面把 `subagent`、`subagent-model-selection-settings` 与 `agent-team` 收在一次保存之下；Host 服务其中任一命名空间时页面就存在，并只显示可用部分。
 
 ## 目录
 

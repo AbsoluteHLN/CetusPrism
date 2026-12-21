@@ -65,7 +65,9 @@ export function SubagentCard(props: SubagentCardProps) {
           <section className={css.section} aria-labelledby={`${headingId}-team-models`}>
             <h3 className={css.heading} id={`${headingId}-team-models`}>{t('teamModelRestrictionTitle')}</h3>
             <TeamModelRestrictionFields t={t} state={{ ...teamModels, saving: state.saving }}
-              toggleModel={props.toggleTeamModel} setDefault={props.setTeamDefault} retryCatalog={props.retryTeamCatalog} />
+              toggleModel={props.toggleTeamModel} setDefault={props.setTeamDefault}
+              toggleEffort={props.toggleTeamEffort} toggleBackend={props.toggleTeamBackend} togglePreset={props.toggleTeamPreset}
+              retryCatalog={props.retryTeamCatalog} />
           </section>
         )
         : null}

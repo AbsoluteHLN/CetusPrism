@@ -45,10 +45,10 @@ export class RoutedSessionLoopAgent implements Agent {
     public readonly id: SessionId,
     public readonly options: AgentOptions,
     public readonly session: Session,
-    private readonly createDriver: (backend: ResolvedSessionBackend) => SessionLoopDriver,
+    private readonly createDriver: (backend: ResolvedSessionBackend, eventSubject: Agent) => SessionLoopDriver,
   ) {
     this.boundBackend = resolveSessionBackend(loopCtx, session)
-    this.inner = createDriver(this.boundBackend)
+    this.inner = createDriver(this.boundBackend, this)
     const dispose = loopCtx.on('agent-backend/selected', (sessionId: SessionId, backend: string) => {
       void this.onBackendSelected(sessionId, backend)
     })
@@ -101,7 +101,7 @@ export class RoutedSessionLoopAgent implements Agent {
     await this.inner.whenIdle()
     await this.inner.scope.dispose()
     this.boundBackend = next
-    this.inner = this.createDriver(next)
+    this.inner = this.createDriver(next, this)
   }
 
   cancel(cause: AgentCancelCause, options?: CancelOptions): void {

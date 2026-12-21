@@ -48,8 +48,9 @@ export class ExternalLoopAgent implements Agent {
     public readonly session: Session,
     private readonly backend: ExternalBackend,
     private readonly openRuntime: (backend: ExternalBackend) => Promise<StdioRuntimeBridge>,
+    eventSubject: Agent = this,
   ) {
-    this.dispatch = agentEvents(loopCtx, this)
+    this.dispatch = agentEvents(loopCtx, eventSubject)
     this.scope = createScope(loopCtx, this)
     this.ctx = this.scope.ctx
     this.inbox = new ReactLoopInbox(this.loopCtx.sessionProjections, session, this.dispatch)

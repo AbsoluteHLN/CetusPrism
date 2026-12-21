@@ -125,9 +125,10 @@ export class ReactLoopAgent implements Agent {
     public readonly id: SessionId,
     public readonly options: AgentOptions,
     public readonly session: Session,
+    eventSubject: Agent = this,
   ) {
     this.requestSurfaceGeneration = session.surface.contentGeneration
-    this.dispatch = agentEvents(loopCtx, this)
+    this.dispatch = agentEvents(loopCtx, eventSubject)
     this.scope = createScope(loopCtx, this)
     this.ctx = this.scope.ctx
     this.inbox = new ReactLoopInbox(this.ctx.sessionProjections, session, this.dispatch)

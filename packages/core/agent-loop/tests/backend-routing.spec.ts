@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
-import AgentRegistry, { agentEvents, type AgentOptions } from '@deepseek-ai/dsh-agent'
+import AgentRegistry, { agentEvents, type Agent, type AgentOptions } from '@deepseek-ai/dsh-agent'
 import AgentLoop, { ReactLoopInbox, type SessionLoopDriver } from '@deepseek-ai/dsh-agent-loop'
 import type { ResolvedSessionBackend } from '../src/routed-session-loop-agent.ts'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
@@ -61,6 +61,7 @@ describe('session backend routing', () => {
       options: AgentOptions,
       session: Session,
       backend: ResolvedSessionBackend,
+      _eventSubject: Agent,
     ) => new ExternalStub(loopCtx, id, options, session, backend as 'pi' | 'zcode'))
     ctx.externalAgentLoop = { create }
     await ctx.plugin(AgentLoop, { agents: [] })

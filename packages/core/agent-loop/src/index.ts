@@ -580,15 +580,15 @@ export class AgentLoop extends Service implements AgentFactory {
     let unfollowOwner: () => Promise<void> | void
     try {
       unfollowOwner = ownerCtx.effect(function* () {
-        const createDriver = (backend: ResolvedSessionBackend): SessionLoopDriver => {
+        const createDriver = (backend: ResolvedSessionBackend, eventSubject: Agent): SessionLoopDriver => {
           if (backend === 'dsh') {
-            return new ReactLoopAgent(loopCtx, id, options, session)
+            return new ReactLoopAgent(loopCtx, id, options, session, eventSubject)
           }
           const factory = loopCtx.externalAgentLoop
           if (factory === undefined) {
             throw new Error(`execution backend "${backend}" requires plugin @deepseek-ai/dsh-experimental-agent-backend-external`)
           }
-          return factory.create(loopCtx, id, options, session, backend)
+          return factory.create(loopCtx, id, options, session, backend, eventSubject)
         }
         machine = new RoutedSessionLoopAgent(loopCtx, id, options, session, createDriver)
         const driver = machine

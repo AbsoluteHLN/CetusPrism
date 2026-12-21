@@ -21,7 +21,7 @@ export default class ExternalAgentBackendPlugin {
     private readonly config: { piCommand?: string | undefined; zcodeCommand?: string | undefined },
   ) {
     const factory: ExternalAgentLoopFactory = {
-      create: (loopCtx, id, options, session, backend) => new ExternalLoopAgent(
+      create: (loopCtx, id, options, session, backend, eventSubject) => new ExternalLoopAgent(
         loopCtx,
         id,
         options,
@@ -31,6 +31,7 @@ export default class ExternalAgentBackendPlugin {
           runtimeId,
           runtimeId === 'pi' ? this.config.piCommand : this.config.zcodeCommand,
         ),
+        eventSubject,
       ),
     }
     ctx.provide('externalAgentLoop', factory)

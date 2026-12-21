@@ -25,6 +25,7 @@ export interface ExternalAgentLoopFactory {
     options: AgentOptions,
     session: Session,
     backend: 'pi' | 'zcode',
+    eventSubject: Agent,
   ): SessionLoopDriver
 }
 

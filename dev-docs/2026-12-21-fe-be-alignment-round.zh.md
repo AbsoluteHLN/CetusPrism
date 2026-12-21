@@ -28,10 +28,10 @@
 
 关系要点：
 
-1. **Team 档案/范围的 `backend` 字段** = 子代理 provider 名（`types.ts`「Continuable subagent backend」），**不是** Composer 的 `dsh|pi|zcode`。
-2. **A07**（multibase spec）是 **会话级 Pi/ZCode 底座接入**（探测 → 桥接 → Session 可重建），与 Team UI 里勾选 `spawn` **不同任务线**；`backend-store` 拒绝非 DSH 是因为 **本会话尚未绑定外部底座**，不是 Team 目录错了。
-3. **BuiltinAgent `driver: pi|zcode`** 已明示改走 **external-runtime registry**，不再由 `prepareBuiltinAgent` 原生路径承接（见 `builtin-agent-adapter.ts`）。
-4. 因此：**修不好**的不是 Team 白名单，而是 A07 尚未交付的 **会话级外部 loop**；「ZCode 模式」当前主要是 **DSH loop + zcode-inspired preset/persona**，与 upstream ZCode `AgentRuntime` 不是同一条链路。
+1. **Composer 执行底座（产品目标）**：**DSH、Pi、ZCode 各是一条完整的原版 loop**（各自的生命周期、调度、工具执行），**不是**在 DSH loop 里「套一层 ZCode 皮肤」。三条线只在 UI 上**共用一个展示面板**（`AgentBackendSeat` + Remote `agentPresets/backends` 目录）；选哪条底座，会话就应绑定哪条 driver，默认仍是 DSH。
+2. **Team 档案/范围的 `backend` 字段** = 子代理 provider 名（`types.ts`「Continuable subagent backend」），**不是** 上表的 `dsh|pi|zcode`。
+3. **实现缺口（A05–A07）**：Pi/ZCode 的 stdio 桥接与会话绑定尚未落地，故 `backend-store` 在绑定完成前拒绝非 DSH；这与「三条完整底座」的设计不矛盾，是未接线。`BuiltinAgent driver: pi|zcode` 也不走 `prepareBuiltinAgent`，而走 **external-runtime registry**（见 `builtin-agent-adapter.ts`）。
+4. **勿混淆**：`zcode-inspired` preset / GLM persona 是 **DSH 底座上**的编排与提示词，可作过渡体验，**不能**当作 ZCode 底座的验收替身（multibase spec 的「原则模式 ≠ 第三底座」）。
 
 ---
 

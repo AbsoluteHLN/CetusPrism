@@ -831,6 +831,12 @@
     "@deepseek-ai/dsh-experimental-agent-team-profile": [
       "../packages/experimental/agent-team-profile/src"
     ],
+    "@deepseek-ai/dsh-experimental-agent-backend-external": [
+      "../packages/experimental/agent-backend-external/src"
+    ],
+    "@deepseek-ai/dsh-experimental-agent-backend-external/types": [
+      "../packages/experimental/agent-backend-external/src/types.ts"
+    ],
     "@deepseek-ai/dsh-experimental-tool-agent-team": [
       "../packages/experimental/tool-agent-team/src"
     ],

@@ -195,6 +195,7 @@ export class AgentBackendSeatController {
 
   /** Commit a staged backend to the current blank session when possible. */
   async apply(asked = false): Promise<string | undefined> {
+    while (this.pendingSelection !== undefined) await this.pendingSelection
     const staged = this.staged.id
     const session = this.currentSession()
     if (staged === undefined) {

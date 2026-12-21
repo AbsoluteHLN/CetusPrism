@@ -125,7 +125,10 @@ export function apply(ctx: ClientContext): void {
     backendSeats.set(binding, seat)
     binding.ctx.effect(() => {
       const stop = ctx.sessions.list.subscribe(() => { void seat.apply() })
-      return () => { backendSeats.delete(binding) }
+      return () => {
+        stop()
+        backendSeats.delete(binding)
+      }
     }, 'ui-agent-preset: backend binding')
     return seat
   }

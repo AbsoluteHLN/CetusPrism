@@ -63,7 +63,7 @@ describe('session backend routing', () => {
       backend: ResolvedSessionBackend,
       _eventSubject: Agent,
     ) => new ExternalStub(loopCtx, id, options, session, backend as 'pi' | 'zcode'))
-    ctx.externalAgentLoop = { create }
+    ctx.provide('externalAgentLoop', { create })
     await ctx.plugin(AgentLoop, { agents: [] })
     const agent = await ctx.agentLoop.create(SessionId('routing'), { provider: 'mock', model: 'mock' })
     expect(create).not.toHaveBeenCalled()

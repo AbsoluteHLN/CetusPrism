@@ -34,6 +34,7 @@ import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persis
 import type { SessionHandle, SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
 import { ReactLoopAgent } from './agent.ts'
 import {
+  needsBackendRouting,
   type ResolvedSessionBackend,
   RoutedSessionLoopAgent,
 } from './routed-session-loop-agent.ts'
@@ -584,13 +585,15 @@ export class AgentLoop extends Service implements AgentFactory {
           if (backend === 'dsh') {
             return new ReactLoopAgent(loopCtx, id, options, session, eventSubject)
           }
-          const factory = loopCtx.externalAgentLoop
+          const factory = loopCtx.get('externalAgentLoop')
           if (factory === undefined) {
             throw new Error(`execution backend "${backend}" requires plugin @deepseek-ai/dsh-experimental-agent-backend-external`)
           }
           return factory.create(loopCtx, id, options, session, backend, eventSubject)
         }
-        machine = new RoutedSessionLoopAgent(loopCtx, id, options, session, createDriver)
+        machine = needsBackendRouting(loopCtx, session)
+          ? new RoutedSessionLoopAgent(loopCtx, id, options, session, createDriver)
+          : new ReactLoopAgent(loopCtx, id, options, session)
         const driver = machine
         machineReady.resolve()
         yield driver.scope.rawDispose

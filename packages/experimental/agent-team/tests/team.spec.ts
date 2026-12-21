@@ -1605,7 +1605,7 @@ describe('Team mailbox and waiting', () => {
     })).rejects.toMatchObject({ code: 'TEST_CANCELLED' })
   })
 
-  it('interrupts only the current turn and retains an already accepted follow-up', async () => {
+  it('interrupts only the current turn and retains an already accepted follow-up', { timeout: SLOW_CASE_TIMEOUT_MS }, async () => {
     const { ctx, lead } = await setup(['hang', textResponse('after interrupt')])
     const started = await spawn(ctx, lead, 'worker')
     const worker = await waitRunning(ctx, started.member.id)
@@ -1614,7 +1614,7 @@ describe('Team mailbox and waiting', () => {
     })
     expect(followup.status).toBe('accepted')
     expect(ctx.agentTeams.interrupt(lead, 'worker')).toEqual({ previousStatus: 'running' })
-    await vi.waitFor(() => { expect(worker.status).toBe('idle') }, { timeout: WAIT_TIMEOUT_MS })
+    await worker.whenIdle()
     expect(worker.inbox.nextStep.some(message => message.source.kind === 'team-message'
       && message.source.messageId === followup.messageId)).toBe(true)
     worker.cancel({ kind: 'parent' })

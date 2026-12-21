@@ -18,6 +18,16 @@ import type { SessionLoopDriver } from './external-loop-seam.ts'
 
 export type ResolvedSessionBackend = 'dsh' | 'pi' | 'zcode'
 
+/**
+ * Whether this session may rebind its loop driver on `agent-backend/selected`
+ * before the first turn. Pure DSH sessions without an external-loop factory
+ * keep a direct {@link ReactLoopAgent} handle, matching the pre-multibase path.
+ */
+export function needsBackendRouting(loopCtx: Context, session: Session): boolean {
+  if (loopCtx.get('externalAgentLoop') !== undefined) return true
+  return resolveSessionBackend(loopCtx, session) !== 'dsh'
+}
+
 /** Read the execution backend from projection and optional session header. */
 export function resolveSessionBackend(loopCtx: Context, session: Session): ResolvedSessionBackend {
   const projected = loopCtx.sessionProjections.stateOf(session, 'agentBackend')

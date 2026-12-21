@@ -6,23 +6,39 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent, AgentCancelCause, AgentOptions, CancelOptions } from '@deepseek-ai/dsh-agent'
+import type {
+  Agent,
+  AgentCancelCause,
+  AgentEventDispatch,
+  AgentOptions,
+  AgentStatus,
+  CancelOptions,
+  InboxTarget,
+} from '@deepseek-ai/dsh-agent'
 import { agentEvents } from '@deepseek-ai/dsh-agent'
 import { createAssistantMessage } from '@deepseek-ai/dsh-llm'
+import { ReactLoopInbox } from '@deepseek-ai/dsh-agent-loop'
+import type { BuiltinAgentBackendId } from '@deepseek-ai/dsh-agent-preset-registry'
 import type { UserMessage } from '@deepseek-ai/dsh-session'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { createScope, type Scope } from '@deepseek-ai/dsh-scope'
-import type { BuiltinAgentBackendId } from '@deepseek-ai/dsh-agent-preset-registry/types'
-import type { AgentLoopDriver } from './types.ts'
-import type { InboxTarget } from '@deepseek-ai/dsh-agent'
+import type {} from '@deepseek-ai/dsh-session-projection'
 import type { StdioRuntimeBridge } from './stdio-runtime.ts'
 
+type ExternalBackend = Exclude<BuiltinAgentBackendId, 'dsh'>
+
+type Phase =
+  | { kind: 'idle'; lastTurn: number }
+  | { kind: 'running'; abort: AbortController; turn: number; wakeRequested: boolean }
+
 /** Bridge one external runtime process for a single session agent. */
-export class ExternalLoopAgent implements Agent, AgentLoopDriver {
+export class ExternalLoopAgent implements Agent {
   readonly scope: Scope
   readonly ctx: Context
+  readonly inbox: ReactLoopInbox
+  private readonly dispatch: AgentEventDispatch
+  private phase: Phase
   private activityDone = Promise.resolve()
-  private disposed = false
   private runtime: StdioRuntimeBridge | undefined
 
   constructor(
@@ -30,29 +46,71 @@ export class ExternalLoopAgent implements Agent, AgentLoopDriver {
     public readonly id: SessionId,
     public readonly options: AgentOptions,
     public readonly session: Session,
-    private readonly backend: Exclude<BuiltinAgentBackendId, 'dsh'>,
-    private readonly openRuntime: (backend: Exclude<BuiltinAgentBackendId, 'dsh'>) => Promise<StdioRuntimeBridge>,
+    private readonly backend: ExternalBackend,
+    private readonly openRuntime: (backend: ExternalBackend) => Promise<StdioRuntimeBridge>,
   ) {
+    this.dispatch = agentEvents(loopCtx, this)
     this.scope = createScope(loopCtx, this)
     this.ctx = this.scope.ctx
-    agentEvents(loopCtx, this)
+    this.inbox = new ReactLoopInbox(this.loopCtx.sessionProjections, session, this.dispatch)
+    const lastTurn = this.loopCtx.sessionProjections.stateOf(session, 'turnBoundary')?.lastTurn ?? 0
+    this.phase = { kind: 'idle', lastTurn }
     this.ctx.effect(() => () => { void this.stopRuntime() }, `externalLoop.runtime(${id})`)
   }
 
-  send(message: UserMessage, _target: InboxTarget, wakeup: boolean): void {
-    if (wakeup) void this.runUserTurn(message)
+  get status(): AgentStatus {
+    return this.phase.kind === 'idle' ? 'idle' : 'running'
+  }
+
+  private setPhase(next: Phase): void {
+    const previousStatus = this.status
+    this.phase = next
+    const status = this.status
+    if (previousStatus !== status) this.dispatch.emit('agent/status', { status })
+  }
+
+  send(message: UserMessage, target: InboxTarget, wakeup: boolean): void {
+    this.inbox.append(target, message)
+    if (wakeup) this.wakeDriver()
   }
 
   followup(message: UserMessage): void {
-    void this.runUserTurn(message)
+    this.send(message, 'next-turn', true)
   }
 
   steer(message: UserMessage): void {
-    void this.runUserTurn(message)
+    this.send(message, 'next-step', true)
   }
 
   inject(message: UserMessage): void {
-    void this.runUserTurn(message)
+    this.send(message, 'next-step', false)
+  }
+
+  private wakeDriver(): void {
+    if (this.phase.kind !== 'idle') {
+      if (this.phase.kind === 'running') this.phase.wakeRequested = true
+      return
+    }
+    const driver = Promise.withResolvers<void>()
+    this.activityDone = driver.promise
+    const turn = this.phase.lastTurn + 1
+    this.setPhase({ kind: 'running', abort: new AbortController(), turn, wakeRequested: false })
+    void (async () => {
+      try {
+        const messages = this.inbox.claim('next-turn', turn)
+        for (const userMessage of messages) {
+          this.session.append('user/message', userMessage, { surfaceOp: 'append' })
+        }
+        const prompt = messages.map((m) => (
+          typeof m.content === 'string' ? m.content : JSON.stringify(m.content)
+        )).join('\n')
+        await this.runExternalTurn(turn, prompt)
+      } finally {
+        this.setPhase({ kind: 'idle', lastTurn: turn })
+        driver.resolve()
+        if (this.phase.kind === 'idle' && this.inbox.hasPending) this.wakeDriver()
+      }
+    })()
   }
 
   private async stopRuntime(): Promise<void> {
@@ -62,8 +120,9 @@ export class ExternalLoopAgent implements Agent, AgentLoopDriver {
     await runtime.stop().catch(() => undefined)
   }
 
-  cancel(_cause: AgentCancelCause, _options: CancelOptions = {}): void {
-    void this.stopRuntime()
+  cancel(_cause: AgentCancelCause, options: CancelOptions = {}): void {
+    if (!options.keepInbox) this.inbox.clear()
+    if (this.phase.kind === 'running') this.phase.abort.abort(_cause)
   }
 
   async whenIdle(): Promise<void> {
@@ -71,33 +130,35 @@ export class ExternalLoopAgent implements Agent, AgentLoopDriver {
   }
 
   runMaintenance<T>(job: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    if (this.phase.kind !== 'idle') throw new Error(`agent "${this.id}" already has active work`)
     return job(new AbortController().signal)
   }
 
   /** Run one user turn through the external runtime and log model-visible events. */
-  async runUserTurn(message: UserMessage): Promise<void> {
-    const done = Promise.withResolvers<void>()
-    this.activityDone = done.promise
-    const turn = (this.loopCtx.sessionProjections.stateOf(this.session, 'turnBoundary')?.lastTurn ?? 0) + 1
+  private async runExternalTurn(turn: number, text: string): Promise<void> {
     try {
       if (this.runtime === undefined) {
         this.runtime = await this.openRuntime(this.backend)
         await this.runtime.start()
       }
-      this.session.append('user/message', message)
       this.session.append('turn/start', { turn })
-      const text = typeof message.content === 'string'
-        ? message.content
-        : JSON.stringify(message.content)
       await this.runtime.request('session/prompt', { text })
       const assistant = createAssistantMessage({
-        role: 'assistant',
-        content: `[${this.backend}] external runtime accepted turn (${text.length} chars)`,
+        content: [{ type: 'text', text: `[${this.backend}] external runtime accepted turn (${text.length} chars)` }],
+        source: {
+          provider: this.options.provider ?? 'external',
+          model: this.options.model ?? this.backend,
+        },
       })
-      this.session.append('assistant/message', { turn, step: 0, message: assistant, stream: false })
+      this.session.append('assistant/message', {
+        turn,
+        step: 0,
+        message: assistant,
+        stream: [],
+      }, { surfaceOp: 'append' })
       this.session.append('turn/end', { turn, reason: { kind: 'completed' } })
     } finally {
-      done.resolve()
+      // activityDone owned by wakeDriver
     }
   }
 }

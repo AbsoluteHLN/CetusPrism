@@ -63,12 +63,13 @@ export function createStdioRuntimeBridge(id: ExternalRuntimeId, command?: string
       child = undefined
     },
     request(method: string, params?: unknown): Promise<unknown> {
-      if (child?.stdin === null || child.stdin === undefined) {
+      const proc = child
+      if (proc === undefined || proc.stdin === null) {
         return Promise.reject(new Error('external runtime is not started'))
       }
       const id = ++requestCounter
       const frame = formatRuntimeRequest({ kind: 'request', id, method, ...(params === undefined ? {} : { params }) })
-      child.stdin.write(frame)
+      proc.stdin.write(frame)
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject })
       })

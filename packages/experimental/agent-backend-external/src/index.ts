@@ -7,18 +7,18 @@ import type { ExternalAgentLoopFactory } from './types.ts'
 import { ExternalLoopAgent } from './external-loop-agent.ts'
 import { createStdioRuntimeBridge } from './stdio-runtime.ts'
 
-export type { ExternalAgentLoopFactory, AgentLoopDriver } from './types.ts'
+export type { ExternalAgentLoopFactory } from './types.ts'
 
 export default class ExternalAgentBackendPlugin {
   static inject = ['agentPresets'] as const
   static Config = z.object({
-    piCommand: z.string().optional(),
-    zcodeCommand: z.string().optional(),
+    piCommand: z.union([z.string().min(1), z.const(undefined)]),
+    zcodeCommand: z.union([z.string().min(1), z.const(undefined)]),
   })
 
   constructor(
     ctx: Context,
-    private readonly config: z.infer<typeof ExternalAgentBackendPlugin.Config>,
+    private readonly config: { piCommand?: string | undefined; zcodeCommand?: string | undefined },
   ) {
     const factory: ExternalAgentLoopFactory = {
       create: (loopCtx, id, options, session, backend) => new ExternalLoopAgent(
@@ -37,13 +37,15 @@ export default class ExternalAgentBackendPlugin {
 
     const disposers: Array<() => void> = []
     if (this.config.piCommand !== undefined || process.env.DSH_PI_COMMAND !== undefined) {
+      const piCommand = this.config.piCommand ?? process.env.DSH_PI_COMMAND
       disposers.push(ctx.agentPresets.registerBackend(createExternalRuntimeProvider('pi', {
-        command: this.config.piCommand ?? process.env.DSH_PI_COMMAND,
+        ...piCommand === undefined ? {} : { command: piCommand },
       })))
     }
     if (this.config.zcodeCommand !== undefined || process.env.DSH_ZCODE_COMMAND !== undefined) {
+      const zcodeCommand = this.config.zcodeCommand ?? process.env.DSH_ZCODE_COMMAND
       disposers.push(ctx.agentPresets.registerBackend(createExternalRuntimeProvider('zcode', {
-        command: this.config.zcodeCommand ?? process.env.DSH_ZCODE_COMMAND,
+        ...zcodeCommand === undefined ? {} : { command: zcodeCommand },
       })))
     }
     ctx.effect(() => () => { for (const dispose of disposers) dispose() }, 'external-agent-backend: providers')

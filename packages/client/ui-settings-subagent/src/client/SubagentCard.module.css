@@ -10,3 +10,19 @@
   line-height: 1.5;
   color: var(--dsw-alias-label-primary);
 }
+
+.profileCard {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.profileCard legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}

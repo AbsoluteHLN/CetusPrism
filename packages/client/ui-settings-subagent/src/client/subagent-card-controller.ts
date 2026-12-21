@@ -7,6 +7,7 @@ import type {
   SubagentModelSelectionCardFace, SubagentModelSelectionCardState,
 } from './subagent-model-selection-card-controller.ts'
 import type { TeamModelRestrictionFace, TeamModelRestrictionState } from './team-model-restriction-card-controller.ts'
+import type { TeamProfilesCardFace, TeamProfilesCardState } from './team-profiles-card-controller.ts'
 
 const EMPTY_TEAM_MODEL_STATE: TeamModelRestrictionState = {
   available: false,
@@ -39,9 +40,36 @@ const EMPTY_TEAM_MODEL_FACE: TeamModelRestrictionFace = {
   discard: () => {},
 }
 
+const EMPTY_TEAM_PROFILES_STATE: TeamProfilesCardState = {
+  available: false,
+  writable: false,
+  dirty: false,
+  invalid: false,
+  saving: false,
+  failed: false,
+  conflicted: false,
+  profiles: [],
+  backendOptions: [],
+  presetOptions: [],
+  effortOptions: [],
+  directoryStatus: 'idle',
+}
+
+const EMPTY_TEAM_PROFILES_FACE: TeamProfilesCardFace = {
+  hooks: { teamProfilesCard: createSnapshotStore(EMPTY_TEAM_PROFILES_STATE) },
+  addProfile: () => {},
+  removeProfile: () => {},
+  editProfile: () => {},
+  toggleProfileEffort: () => {},
+  retryDirectory: () => {},
+  save: () => {},
+  discard: () => {},
+}
+
 /** The Host-owned Subagent, Team, and delegation-limit forms composed into one card. */
 export interface SubagentCardFace {
-  hooks: SubagentLimitsCardFace['hooks'] & SubagentModelSelectionCardFace['hooks'] & TeamModelRestrictionFace['hooks']
+  hooks: SubagentLimitsCardFace['hooks'] & SubagentModelSelectionCardFace['hooks']
+    & TeamModelRestrictionFace['hooks'] & TeamProfilesCardFace['hooks']
   editLimit: SubagentLimitsCardFace['edit']
   resetLimit: SubagentLimitsCardFace['resetField']
   toggleEnabled: SubagentModelSelectionCardFace['toggleEnabled']
@@ -53,6 +81,11 @@ export interface SubagentCardFace {
   toggleTeamBackend: TeamModelRestrictionFace['toggleBackend']
   toggleTeamPreset: TeamModelRestrictionFace['togglePreset']
   retryTeamCatalog: TeamModelRestrictionFace['retryCatalog']
+  addTeamProfile: TeamProfilesCardFace['addProfile']
+  removeTeamProfile: TeamProfilesCardFace['removeProfile']
+  editTeamProfile: TeamProfilesCardFace['editProfile']
+  toggleTeamProfileEffort: TeamProfilesCardFace['toggleProfileEffort']
+  retryTeamProfilesDirectory: TeamProfilesCardFace['retryDirectory']
   /** Save valid drafts through their owning namespace controllers. */
   save: () => void
   /** Discard both drafts without changing persisted settings. */
@@ -70,15 +103,17 @@ export function subagentCardShell(
   limits: SubagentLimitsCardState,
   models: SubagentModelSelectionCardState,
   teamModels: TeamModelRestrictionState = EMPTY_TEAM_MODEL_STATE,
+  teamProfiles: TeamProfilesCardState = EMPTY_TEAM_PROFILES_STATE,
 ): SettingsFormShell {
-  const sections = [limits, models, teamModels].filter(section => section.available)
+  const sections = [limits, models, teamModels, teamProfiles].filter(section => section.available)
   return {
     available: sections.length > 0,
     writable: sections.every(section => section.writable),
     dirty: sections.some(section => section.dirty),
     invalid: sections.some(section => section.invalid)
       || (models.available && models.dirty && models.conflicted)
-      || (teamModels.available && teamModels.dirty && teamModels.invalid),
+      || (teamModels.available && teamModels.dirty && teamModels.invalid)
+      || (teamProfiles.available && teamProfiles.dirty && teamProfiles.invalid),
     saving: sections.some(section => section.saving),
     failed: sections.some(section => section.failed),
   }
@@ -95,9 +130,10 @@ export function subagentCardFace(
   limits: SubagentLimitsCardFace,
   models: SubagentModelSelectionCardFace,
   teamModels: TeamModelRestrictionFace = EMPTY_TEAM_MODEL_FACE,
+  teamProfiles: TeamProfilesCardFace = EMPTY_TEAM_PROFILES_FACE,
 ): SubagentCardFace {
   return {
-    hooks: { ...limits.hooks, ...models.hooks, ...teamModels.hooks },
+    hooks: { ...limits.hooks, ...models.hooks, ...teamModels.hooks, ...teamProfiles.hooks },
     editLimit: limits.edit,
     resetLimit: limits.resetField,
     toggleEnabled: models.toggleEnabled,
@@ -109,14 +145,21 @@ export function subagentCardFace(
     toggleTeamBackend: teamModels.toggleBackend,
     toggleTeamPreset: teamModels.togglePreset,
     retryTeamCatalog: teamModels.retryCatalog,
+    addTeamProfile: teamProfiles.addProfile,
+    removeTeamProfile: teamProfiles.removeProfile,
+    editTeamProfile: teamProfiles.editProfile,
+    toggleTeamProfileEffort: teamProfiles.toggleProfileEffort,
+    retryTeamProfilesDirectory: teamProfiles.retryDirectory,
     save: () => {
       const limitState = limits.hooks.subagentLimitsCard.getSnapshot()
       const modelState = models.hooks.subagentModelSelectionCard.getSnapshot()
       const teamState = teamModels.hooks.teamModelRestrictionCard.getSnapshot()
-      const state = subagentCardShell(limitState, modelState, teamState)
+      const profileState = teamProfiles.hooks.teamProfilesCard.getSnapshot()
+      const state = subagentCardShell(limitState, modelState, teamState, profileState)
       if (!state.available || !state.writable || !state.dirty || state.invalid || state.saving) return
       if (modelState.available && modelState.dirty) models.save()
       if (teamState.available && teamState.dirty) teamModels.save()
+      if (profileState.available && profileState.dirty) teamProfiles.save()
       if (limitState.available && limitState.dirty) limits.save()
     },
     discard: () => {
@@ -124,10 +167,12 @@ export function subagentCardFace(
         limits.hooks.subagentLimitsCard.getSnapshot(),
         models.hooks.subagentModelSelectionCard.getSnapshot(),
         teamModels.hooks.teamModelRestrictionCard.getSnapshot(),
+        teamProfiles.hooks.teamProfilesCard.getSnapshot(),
       ).saving) return
       limits.discard()
       models.discard()
       teamModels.discard()
+      teamProfiles.discard()
     },
   }
 }

@@ -29,6 +29,11 @@ export type SubagentSettingsLocaleKey =
   | 'teamModelRestrictionPresets' | 'teamModelRestrictionPresetsHelp' | 'teamModelRestrictionPresetsEmpty'
   | 'teamModelRestrictionUnregisteredEffort' | 'teamModelRestrictionUnregisteredBackend'
   | 'teamModelRestrictionUnregisteredPreset'
+  | 'teamProfilesTitle' | 'teamProfilesHelp' | 'teamProfilesCardLegend' | 'teamProfilesId'
+  | 'teamProfilesName' | 'teamProfilesDescription' | 'teamProfilesBackend' | 'teamProfilesProvider'
+  | 'teamProfilesModel' | 'teamProfilesPreset' | 'teamProfilesEfforts' | 'teamProfilesOptionalUnset'
+  | 'teamProfilesAdd' | 'teamProfilesRemove' | 'teamProfilesInvalid'
+  | 'teamProfilesDirectoryError' | 'teamProfilesRetryDirectory'
 
 /** English copy. */
 export const en: Record<SubagentSettingsLocaleKey, string> = {
@@ -88,6 +93,23 @@ export const en: Record<SubagentSettingsLocaleKey, string> = {
   teamModelRestrictionUnregisteredEffort: 'No longer advertised',
   teamModelRestrictionUnregisteredBackend: 'Not registered',
   teamModelRestrictionUnregisteredPreset: 'Not registered',
+  teamProfilesTitle: 'Agent profiles',
+  teamProfilesHelp: 'Reusable teammate identities stored in deployment configuration. Use lower-kebab-case for id and name; the id must be unique. Leave optional fields empty to omit them from the saved profile.',
+  teamProfilesCardLegend: 'Profile',
+  teamProfilesId: 'Profile id',
+  teamProfilesName: 'Member name',
+  teamProfilesDescription: 'Description',
+  teamProfilesBackend: 'Execution backend (subagent provider)',
+  teamProfilesProvider: 'LLM provider',
+  teamProfilesModel: 'Model id',
+  teamProfilesPreset: 'Agent preset',
+  teamProfilesEfforts: 'Allowed reasoning efforts',
+  teamProfilesOptionalUnset: 'Not set',
+  teamProfilesAdd: 'Add profile',
+  teamProfilesRemove: 'Remove profile',
+  teamProfilesInvalid: 'Fix ids and names (lower-kebab-case, name not "lead"), add a description for each profile, and remove duplicate ids before saving.',
+  teamProfilesDirectoryError: 'Could not load backends, presets, or effort options.',
+  teamProfilesRetryDirectory: 'Retry',
 }
 
 /** Simplified Chinese copy. */
@@ -148,6 +170,23 @@ export const zh: Record<SubagentSettingsLocaleKey, string> = {
   teamModelRestrictionUnregisteredEffort: '已不再公布',
   teamModelRestrictionUnregisteredBackend: '未注册',
   teamModelRestrictionUnregisteredPreset: '未注册',
+  teamProfilesTitle: '智能体档案',
+  teamProfilesHelp: '可跨会话复用的队友身份，写入部署配置。id 与 name 使用小写 kebab-case；id 不可重复。可选字段留空则保存时不写入。',
+  teamProfilesCardLegend: '档案',
+  teamProfilesId: '档案 id',
+  teamProfilesName: '成员名',
+  teamProfilesDescription: '说明',
+  teamProfilesBackend: '执行后端（子代理 provider）',
+  teamProfilesProvider: 'LLM 提供方',
+  teamProfilesModel: '模型 id',
+  teamProfilesPreset: '智能体预设',
+  teamProfilesEfforts: '允许的思考档位',
+  teamProfilesOptionalUnset: '不设置',
+  teamProfilesAdd: '添加档案',
+  teamProfilesRemove: '删除档案',
+  teamProfilesInvalid: '请修正 id/name（小写 kebab-case，且 name 不能为 lead）、为每条档案填写说明，并去掉重复 id 后再保存。',
+  teamProfilesDirectoryError: '无法加载执行后端、预设或档位选项。',
+  teamProfilesRetryDirectory: '重试',
 }
 
 /**

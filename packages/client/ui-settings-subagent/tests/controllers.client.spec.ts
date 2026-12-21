@@ -13,6 +13,10 @@ import {
   TeamModelRestrictionCardController,
   type TeamModelRestrictionSettings,
 } from '../src/client/team-model-restriction-card-controller.ts'
+import {
+  TeamProfilesCardController,
+  type TeamProfilesNamespace,
+} from '../src/client/team-profiles-card-controller.ts'
 
 /** Make the stub behave like a Host that accepts every write. */
 function acceptWrites<T>(host: StubConfigForm<T>): void {
@@ -701,5 +705,41 @@ describe('shared Subagent card actions', () => {
     await vi.waitFor(() => { expect(state()).toMatchObject({ saving: false, dirty: false, failed: false }) })
     expect(limits.mutate).toHaveBeenCalledOnce()
     expect(models.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('TeamProfilesCardController', () => {
+  it('stages profiles and saves them to agent-team.profiles', async () => {
+    const host = stubConfigForm<TeamProfilesNamespace>()
+    acceptWrites(host)
+    host.publish({ status: 'ready', writable: true, revision: 0, value: { profiles: [] }, user: {} })
+    const api = modelsApi()
+    const controller = new TeamProfilesCardController(host.scope, api.ctx)
+    const face = controller.inject()
+    await vi.waitFor(() => { expect(face.hooks.teamProfilesCard.getSnapshot().directoryStatus).toBe('ready') })
+    face.addProfile()
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'id', 'reviewer')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'name', 'reviewer')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'description', 'Reviews changes')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'backend', 'spawn')
+    expect(face.hooks.teamProfilesCard.getSnapshot()).toMatchObject({
+      dirty: true, invalid: false, writable: true, available: true,
+    })
+    face.save()
+    await vi.waitFor(() => { expect(face.hooks.teamProfilesCard.getSnapshot().dirty).toBe(false) })
+    expect(host.mutate).toHaveBeenCalledWith(
+      [{
+        op: 'set',
+        path: ['profiles'],
+        value: [{
+          id: 'reviewer',
+          name: 'reviewer',
+          description: 'Reviews changes',
+          backend: 'spawn',
+        }],
+      }],
+      0,
+    )
+    controller.dispose()
   })
 })

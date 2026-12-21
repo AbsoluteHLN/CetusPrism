@@ -9,9 +9,29 @@
 ## 1. 目标
 
 1. **设置 UI 与 Team 配置面对齐**：在「智能体团队 → 专属限制」中编辑 `allowedEfforts`、`allowedBackends`、`allowedPresets`（与既有 `allowedModels` / `defaultModel` 同一次保存写入 `agent-team` 命名空间）。
-2. **Host 暴露子代理执行后端目录**：客户端校验「允许的后端」时必须对照真实 `ctx.subagents.list()`，不得硬编码。
+2. **Host 暴露子代理 provider 目录**：客户端校验 Team `allowedBackends` / 档案 `backend` 时必须对照 `subagents.listProviders`，不得硬编码。
 3. **GLM 示例 persona 与 Web `zcode-inspired` 对齐**：减少同一产品线下的 system 前缀漂移。
 4. **留档**：本文件记录范围、验收与仍延后的项，供后续 agent 合并进主规格 §4.8。
+
+---
+
+## 1.1 执行后端逻辑图谱（纠错）
+
+此前把「Composer 底座 `dsh|pi|zcode`」与「Team `allowedBackends` / `spawn|fork`」说成两套易混的「后端」，方向对但缺了三维正交关系。以 `packages/preset/agent-preset-registry/README.zh.md` 与 `docs/subsystems/subagent.md` 为准：
+
+| 维度 | 服务/配置 | 取值例子 | 作用 |
+|------|-----------|----------|------|
+| **执行底座** | `ctx.agentPresets.registerBackend` → Remote `backends` | `dsh`（原生 loop）、`pi`、`zcode`（外部 runtime 探测） | **整段 Agent 会话**由谁跑 loop、谁接工具链；DSH 恒可用，Pi/ZCode 靠 `BuiltinAgentBackendProvider.describe()` |
+| **Preset** | `agent-preset-registry` | `standard`、`zcode-inspired`… | 插件树与提示词编排，与底座、模型路由独立 |
+| **模型路由** | `ctx.llm` + Session 头 | `provider` / `model` / effort | 请求走哪条 LLM 适配器 |
+| **子代理 provider** | `ctx.subagents.registerProvider` → `listProviders` | `spawn`、`fork`、可选 `acp`… | **在 DSH 编排的父会话内**如何起 child Agent（进程内 fresh / fork 前缀等） |
+
+关系要点：
+
+1. **Team 档案/范围的 `backend` 字段** = 子代理 provider 名（`types.ts`「Continuable subagent backend」），**不是** Composer 的 `dsh|pi|zcode`。
+2. **A07**（multibase spec）是 **会话级 Pi/ZCode 底座接入**（探测 → 桥接 → Session 可重建），与 Team UI 里勾选 `spawn` **不同任务线**；`backend-store` 拒绝非 DSH 是因为 **本会话尚未绑定外部底座**，不是 Team 目录错了。
+3. **BuiltinAgent `driver: pi|zcode`** 已明示改走 **external-runtime registry**，不再由 `prepareBuiltinAgent` 原生路径承接（见 `builtin-agent-adapter.ts`）。
+4. 因此：**修不好**的不是 Team 白名单，而是 A07 尚未交付的 **会话级外部 loop**；「ZCode 模式」当前主要是 **DSH loop + zcode-inspired preset/persona**，与 upstream ZCode `AgentRuntime` 不是同一条链路。
 
 ---
 
@@ -23,11 +43,12 @@
 | R2 | Client | `TeamModelRestrictionSettings` 扩展 `allowedEfforts` / `allowedBackends` / `allowedPresets`；保存时 `mutate` 五路径 | `controllers.client.spec.ts` 扩展用例 |
 | R3 | Client | `TeamModelRestrictionFields` 增加档位、执行后端、预设三块多选（空集 = 不设限） | 手工：设置 → 智能体团队保存后 patch 含对应数组 |
 | R4 | 配置 | `apps/cli/config/examples/glm-harness/cordis.yml` persona 与 `standard.patch.yml` zcode-inspired 一致 | 文本 diff 对齐 inspect/plan/evidence 段 |
-| R5 | 文档 | 更新 `packages/client/ui-settings-subagent/README*.md`；主规格 S4.3.6 实施表改「已实现（本轮）」 | 读后与 UI 一致 |
+| R5 | 文档 | 更新 `packages/client/ui-settings-subagent/README*.md`；主规格 S4.3.6 / S4.1.6 实施表 | 读后与 UI 一致 |
+| R6 | Client | S4.1.6 档案卡片（`agent-team.profiles` CRUD） | `TeamProfilesCardController` 测试通过 |
 
 ### 仍延后（本轮不做）
 
-- **S4.1.6 档案设置卡片**（`profiles` 仍仅 YAML / 工具 `list_agent_profiles`）。
+- ~~**S4.1.6 档案设置卡片**~~ → **已实现（2026-12-21 续）**：`TeamProfilesCardController` + `TeamProfilesFields`，写入 `agent-team.profiles`。
 - **per-model 档位**（规格「四级」指模型路由 + 全局档位白名单 + 后端白名单；不是每个 provider/model 行内选档位）。
 - **ZCode/Pi 执行底座 Adapter（A07）**、agent-loop 软告警、全路由压缩表。
 

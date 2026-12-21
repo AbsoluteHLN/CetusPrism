@@ -234,7 +234,10 @@ export class TeamProfilesCardController {
 
   private editDraft(mutate: (draft: Draft) => Draft): void {
     const base = this.draft ?? fromSnapshot(this.scope.getSnapshot())
-    this.draft = mutate({ profiles: base.profiles.map(p => ({ ...p })), revision: base.revision })
+    this.draft = mutate({
+      profiles: base.profiles.map(p => ({ ...p })),
+      ...(base.revision === undefined ? {} : { revision: base.revision }),
+    })
     this.publish()
   }
 

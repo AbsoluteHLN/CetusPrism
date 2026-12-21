@@ -52,13 +52,24 @@ export function createStdioRuntimeBridge(id: ExternalRuntimeId, command?: string
           index = buffer.indexOf('\n')
         }
       })
-      child.on('error', (error) => {
+      const rejectPending = (error: Error): void => {
         for (const waiter of pending.values()) waiter.reject(error)
         pending.clear()
+      }
+      child.on('error', (error) => {
+        rejectPending(error instanceof Error ? error : new Error(String(error)))
+      })
+      child.on('exit', () => {
+        rejectPending(new Error('external runtime exited'))
+        child = undefined
       })
     },
     async stop(): Promise<void> {
       if (child === undefined) return
+      for (const waiter of pending.values()) {
+        waiter.reject(new Error('external runtime stopped'))
+      }
+      pending.clear()
       child.kill()
       child = undefined
     },

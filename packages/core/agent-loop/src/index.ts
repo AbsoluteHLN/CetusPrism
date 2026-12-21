@@ -33,6 +33,10 @@ import type { SessionLoopDriver } from './external-loop-seam.ts'
 import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import type { SessionHandle, SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
 import { ReactLoopAgent } from './agent.ts'
+import {
+  type ResolvedSessionBackend,
+  RoutedSessionLoopAgent,
+} from './routed-session-loop-agent.ts'
 import { inboxProjectionDefinition } from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
@@ -576,21 +580,17 @@ export class AgentLoop extends Service implements AgentFactory {
     let unfollowOwner: () => Promise<void> | void
     try {
       unfollowOwner = ownerCtx.effect(function* () {
-        const projected = loopCtx.sessionProjections.stateOf(session, 'agentBackend')
-        const backend = projected === 'pi' || projected === 'zcode'
-          ? projected
-          : (session.header.agentBackend === 'pi' || session.header.agentBackend === 'zcode'
-            ? session.header.agentBackend
-            : 'dsh')
-        if (backend === 'dsh') {
-          machine = new ReactLoopAgent(loopCtx, id, options, session)
-        } else {
+        const createDriver = (backend: ResolvedSessionBackend): SessionLoopDriver => {
+          if (backend === 'dsh') {
+            return new ReactLoopAgent(loopCtx, id, options, session)
+          }
           const factory = loopCtx.externalAgentLoop
           if (factory === undefined) {
             throw new Error(`execution backend "${backend}" requires plugin @deepseek-ai/dsh-experimental-agent-backend-external`)
           }
-          machine = factory.create(loopCtx, id, options, session, backend)
+          return factory.create(loopCtx, id, options, session, backend)
         }
+        machine = new RoutedSessionLoopAgent(loopCtx, id, options, session, createDriver)
         const driver = machine
         machineReady.resolve()
         yield driver.scope.rawDispose

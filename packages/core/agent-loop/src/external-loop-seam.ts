@@ -32,6 +32,15 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     externalAgentLoop?: ExternalAgentLoopFactory
   }
+
+  interface Events {
+  /**
+   * Emitted when a blank session selects an execution backend (`dsh-agent-preset-registry`).
+   * @param sessionId - bound session.
+   * @param agentBackend - chosen backend id.
+   */
+    'agent-backend/selected'(sessionId: SessionId, agentBackend: string): void
+  }
 }
 
 export {}

@@ -514,7 +514,8 @@ export class AgentLoop extends Service implements AgentFactory {
     callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
     this.ownership.signal.addEventListener('abort', onFactoryTeardown, { once: true })
 
-    let machine: ReactLoopAgent | undefined
+    type LoopDriver = Pick<ReactLoopAgent, 'cancel' | 'whenIdle' | 'scope'>
+    let machine: LoopDriver | undefined
     let detachSession: (() => void) | undefined
     let detachAgent: (() => void) | undefined
     let disposing: Promise<void> | undefined
@@ -573,7 +574,29 @@ export class AgentLoop extends Service implements AgentFactory {
     let unfollowOwner: () => Promise<void> | void
     try {
       unfollowOwner = ownerCtx.effect(function* () {
-        machine = new ReactLoopAgent(loopCtx, id, options, session)
+        const projected = loopCtx.sessionProjections.stateOf(session, 'agentBackend')
+        const backend = projected === 'pi' || projected === 'zcode'
+          ? projected
+          : (session.header.agentBackend === 'pi' || session.header.agentBackend === 'zcode'
+            ? session.header.agentBackend
+            : 'dsh')
+        if (backend === 'dsh') {
+          machine = new ReactLoopAgent(loopCtx, id, options, session)
+        } else {
+          const factory = loopCtx.get('externalAgentLoop' as never) as {
+            create: (
+              loop: Context,
+              agentId: SessionId,
+              agentOptions: AgentOptions,
+              agentSession: Session,
+              agentBackend: 'pi' | 'zcode',
+            ) => LoopDriver
+          } | undefined
+          if (factory === undefined) {
+            throw new Error(`execution backend "${backend}" requires plugin @deepseek-ai/dsh-experimental-agent-backend-external`)
+          }
+          machine = factory.create(loopCtx, id, options, session, backend)
+        }
         machineReady.resolve()
         yield machine.scope.rawDispose
         yield () => {

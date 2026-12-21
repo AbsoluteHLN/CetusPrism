@@ -113,6 +113,20 @@ describe('declarative preset revisions', () => {
     await expect(ctx.agentPresets.select(agent, 'standard')).rejects.toThrow('already started')
   })
 
+  it('logs backend selection before the first turn', async () => {
+    const ctx = await setup()
+    await declare(ctx, contribution('standard'))
+    const agent = await agentOn(ctx, 'backend-selection')
+    ctx.agentPresets.registerBackend({
+      id: 'pi',
+      describe: () => ({ version: '1.3.0', source: 'external-runtime', compatible: true }),
+    })
+    expect(await ctx.agentPresets.selectBackend(agent, 'pi')).toBe('pi')
+    expect(ctx.sessionProjections.stateOf(agent.session, 'agentBackend')).toBe('pi')
+    agent.session.append('turn/start', { turn: 1 })
+    await expect(ctx.agentPresets.selectBackend(agent, 'dsh')).rejects.toThrow('already started')
+  })
+
   it('inventories active and disabled child entries and declared display metadata', async () => {
     const ctx = await setup()
     await declare(ctx, { ...contribution('standard'), name: 'Standard', description: 'General', order: 2 })

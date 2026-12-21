@@ -105,16 +105,23 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'agent-preset/invalid': { readonly agentPreset: string; readonly reason: string }
     /** The session's conversation has started, so its composition is fixed. */
     'agent-preset/locked': { readonly sessionId: SessionId; readonly agentPreset: string }
+    /** The requested backend cannot start a session. */
+    'agent-backend/not-ready': { readonly agentBackend: string; readonly reason: string }
+    /** The session's conversation has started, so its backend is fixed. */
+    'agent-backend/locked': { readonly sessionId: SessionId; readonly agentBackend: string }
   }
 }
 
 declare module '@deepseek-ai/dsh-session-projection/types' {
   interface SessionProjectionStateMap {
     agentPreset: string | null
+    agentBackend: 'dsh' | 'pi' | 'zcode'
   }
   interface SessionProjectionMap {
     /** Preset the Session runs, or null when the deployment composes none. */
     agentPreset: string | null
+    /** Execution backend the Session runs on. */
+    agentBackend: 'dsh' | 'pi' | 'zcode'
   }
 }
 
@@ -128,6 +135,11 @@ declare module '@deepseek-ai/cordis' {
      * @param agentPreset - the preset recorded by the committed selection.
      */
     'agent-preset/selected'(sessionId: SessionId, agentPreset: string): void
+    /**
+     * One session committed an execution backend before its first turn.
+     * @mode emit
+     */
+    'agent-backend/selected'(sessionId: SessionId, agentBackend: string): void
   }
 }
 

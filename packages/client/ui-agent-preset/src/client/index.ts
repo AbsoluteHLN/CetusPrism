@@ -108,9 +108,30 @@ export function apply(ctx: ClientContext): void {
     return seat
   }
   const section = new AgentPresetSectionController(ctx)
-  // The execution-backend catalog is a deployment fact, not a session fact: one
-  // controller serves every surface, and a reconnect re-reads it.
-  const backends = new AgentBackendSeatController(ctx)
+  const backendStaged: import('./backend-store.ts').AgentBackendStage = { id: undefined }
+  const backendSeats = new WeakMapWithValues<SessionBinding, AgentBackendSeatController>()
+  const unboundBackend = new AgentBackendSeatController(ctx, () => undefined, backendStaged)
+  const backendFor = (binding: SessionBinding): AgentBackendSeatController => {
+    const existing = backendSeats.get(binding)
+    if (existing !== undefined) return existing
+    const seat = new AgentBackendSeatController(ctx, () => {
+      if (ctx.sessions.binding(binding.sessionId) !== binding) return undefined
+      const summary = ctx.sessions.list.getSnapshot().byId[binding.sessionId]
+      return summary !== undefined
+        && (ctx.sessions.retainInfo(binding.sessionId).getSnapshot().retainedBy.mainView ?? 0) > 0
+        ? summary
+        : undefined
+    }, backendStaged)
+    backendSeats.set(binding, seat)
+    binding.ctx.effect(() => {
+      const stop = ctx.sessions.list.subscribe(() => { void seat.apply() })
+      return () => {
+        stop()
+        backendSeats.delete(binding)
+      }
+    }, 'ui-agent-preset: backend binding')
+    return seat
+  }
   const mainBlankSeat = (): AgentPresetSeatController | undefined => {
     const summary = Object.values(ctx.sessions.list.getSnapshot().byId)
       .find((session) => {
@@ -133,7 +154,8 @@ export function apply(ctx: ClientContext): void {
       if (section.store.getSnapshot().status !== 'idle') void section.load()
       void unboundSeat.load()
       for (const seat of seats.values) void seat.load()
-      void backends.load()
+      void unboundBackend.load()
+      for (const seat of backendSeats.values) void seat.load()
     }
     const disposers = [
       ctx.remote.$on('settings/document-updated', (ns) => {
@@ -183,15 +205,20 @@ export function apply(ctx: ClientContext): void {
         locale: 'settings.agentPreset',
         inject: seatInjected,
       }, AgentPresetSeat)
+      const backendInjected = (sessionId: SessionId | undefined): AgentBackendSeatInjected => {
+        const binding = sessionId === undefined ? undefined : ctx.sessions.binding(sessionId)
+        const seat = binding === undefined ? unboundBackend : backendFor(binding)
+        return {
+          hooks: { agentBackendSeat: seat.store },
+          load: () => seat.load(),
+          select: (id: string) => seat.select(id),
+          dismissRefusal: () => { seat.dismissRefusal() },
+        }
+      }
       const backendChip = scope.slots.register({
         name: 'conversation.input.agentBackend',
         locale: 'settings.agentPreset',
-        inject: (): AgentBackendSeatInjected => ({
-          hooks: { agentBackendSeat: backends.store },
-          load: () => backends.load(),
-          select: (id: string) => backends.select(id),
-          dismissRefusal: () => { backends.dismissRefusal() },
-        }),
+        inject: backendInjected,
       }, AgentBackendSeat)
       const label = scope.slots.register({
         name: 'conversation.session.header.actions',

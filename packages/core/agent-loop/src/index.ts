@@ -29,9 +29,15 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-session-projection'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import type { SessionLoopDriver } from './external-loop-seam.ts'
 import { SessionPersistenceNotFoundError } from '@deepseek-ai/dsh-session-persistence'
 import type { SessionHandle, SessionPersistence } from '@deepseek-ai/dsh-session-persistence'
 import { ReactLoopAgent } from './agent.ts'
+import {
+  needsBackendRouting,
+  type ResolvedSessionBackend,
+  RoutedSessionLoopAgent,
+} from './routed-session-loop-agent.ts'
 import { inboxProjectionDefinition } from './inbox.ts'
 import { DEFAULT_MAX_PARALLEL_TOOL_CALLS } from './constants.ts'
 import type {} from './runtime-context.ts'
@@ -203,7 +209,7 @@ interface StoredSession {
 
 /** Prepared-but-unpublished agent resources sharing one memoized teardown. */
 interface PreparedAgent {
-  agent: ReactLoopAgent
+  agent: SessionLoopDriver
   /** Aborts when the factory unloads, the caller cancels, or teardown begins — ends any setup await. */
   signal: AbortSignal
   /** Enter both registries and await creation listeners. */
@@ -240,6 +246,8 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export { DEFAULT_MAX_PARALLEL_TOOL_CALLS }
+export { ReactLoopInbox } from './inbox.ts'
+export type { ExternalAgentLoopFactory, SessionLoopDriver } from './external-loop-seam.ts'
 
 /**
  * One launcher-selected session identity for a configured agent. `resume`
@@ -514,7 +522,7 @@ export class AgentLoop extends Service implements AgentFactory {
     callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
     this.ownership.signal.addEventListener('abort', onFactoryTeardown, { once: true })
 
-    let machine: ReactLoopAgent | undefined
+    let machine: SessionLoopDriver | undefined
     let detachSession: (() => void) | undefined
     let detachAgent: (() => void) | undefined
     let disposing: Promise<void> | undefined
@@ -573,9 +581,22 @@ export class AgentLoop extends Service implements AgentFactory {
     let unfollowOwner: () => Promise<void> | void
     try {
       unfollowOwner = ownerCtx.effect(function* () {
-        machine = new ReactLoopAgent(loopCtx, id, options, session)
+        const createDriver = (backend: ResolvedSessionBackend, eventSubject: Agent): SessionLoopDriver => {
+          if (backend === 'dsh') {
+            return new ReactLoopAgent(loopCtx, id, options, session, eventSubject)
+          }
+          const factory = loopCtx.get('externalAgentLoop')
+          if (factory === undefined) {
+            throw new Error(`execution backend "${backend}" requires plugin @deepseek-ai/dsh-experimental-agent-backend-external`)
+          }
+          return factory.create(loopCtx, id, options, session, backend, eventSubject)
+        }
+        machine = needsBackendRouting(loopCtx, session)
+          ? new RoutedSessionLoopAgent(loopCtx, id, options, session, createDriver)
+          : new ReactLoopAgent(loopCtx, id, options, session)
+        const driver = machine
         machineReady.resolve()
-        yield machine.scope.rawDispose
+        yield driver.scope.rawDispose
         yield () => {
           // Owner disposal owns the same quiescence boundary. Its teardown skips
           // unregistering this already-running owner effect from inside itself.

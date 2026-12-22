@@ -107,6 +107,8 @@ export class ReactLoopAgent implements Agent {
 
   /** Fused dispatcher, built once in the constructor so hot-path dispatches never allocate. */
   private readonly dispatch: AgentEventDispatch
+  /** Published Agent identity for initiator scope, events, and prompt assembly. */
+  private readonly eventSubject: Agent
 
   /** Whether this loop instance has appended its initial/resume request anchor. */
   private requestHeaderLogged = false
@@ -125,9 +127,11 @@ export class ReactLoopAgent implements Agent {
     public readonly id: SessionId,
     public readonly options: AgentOptions,
     public readonly session: Session,
+    eventSubject: Agent = this,
   ) {
+    this.eventSubject = eventSubject
     this.requestSurfaceGeneration = session.surface.contentGeneration
-    this.dispatch = agentEvents(loopCtx, this)
+    this.dispatch = agentEvents(loopCtx, eventSubject)
     this.scope = createScope(loopCtx, this)
     this.ctx = this.scope.ctx
     this.inbox = new ReactLoopInbox(this.ctx.sessionProjections, session, this.dispatch)
@@ -232,7 +236,7 @@ export class ReactLoopAgent implements Agent {
       step: 0,
       wakeRequested: false,
     })
-    this.loopCtx.agents.withInitiator(this, () => this.kick()).then(driver.resolve, driver.reject)
+    this.loopCtx.agents.withInitiator(this.eventSubject, () => this.kick()).then(driver.resolve, driver.reject)
   }
 
   async whenIdle(): Promise<void> {
@@ -270,7 +274,7 @@ export class ReactLoopAgent implements Agent {
     if (this.phase.kind !== 'running') throw new Error(`agent "${this.id}": pre-step outside running phase`)
     const signal = this.phase.abort.signal
     const claimed = this.inbox.claim(target, position.turn)
-    const assembly = await this.loopCtx.systemPrompt.assemble(assembleContextFor(this, signal))
+    const assembly = await this.loopCtx.systemPrompt.assemble(assembleContextFor(this.eventSubject, signal))
     signal.throwIfAborted()
     const sections = renderContextSections(assembly)
     const context = this.runtimeContext.project(joinContextSections(sections), sections)

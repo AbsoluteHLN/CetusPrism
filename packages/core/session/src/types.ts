@@ -128,6 +128,11 @@ export interface SessionHeader {
    * would replay history the model can no longer act on.
    */
   readonly agentPreset?: string
+  /**
+   * Execution backend fixed at creation (`dsh`, `pi`, or `zcode`). Absent
+   * headers mean DSH; blank-session selection logs override via projection.
+   */
+  readonly agentBackend?: 'dsh' | 'pi' | 'zcode'
 }
 
 /**
@@ -156,6 +161,7 @@ export interface CreateSessionOptions {
     readonly origin?: 'subagent'
     readonly delegationDepth?: number
     readonly agentPreset?: string
+    readonly agentBackend?: 'dsh' | 'pi' | 'zcode'
   }
 }
 

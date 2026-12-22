@@ -12,11 +12,13 @@ import type {} from '@deepseek-ai/dsh-tools'
 import type { AgentBackendCatalog, AgentPresetDocument, AgentPresetRoster } from './types.ts'
 import { entryListProblem, type PresetDefinition } from './definition.ts'
 import type { AgentPreset, Config } from './preset.ts'
+import { agentBackendProjectionDefinition } from './backend-session.ts'
 import { agentPresetProjectionDefinition } from './session.ts'
 import { auditRows, leakedServices, mountPreset, serviceForMount, type PresetMount } from './mount.ts'
 import { activeCompositionModules, definitionComposition, mountedCompositionRows, type AgentPresetComposition, type AgentPresetInspection } from './composition-inventory.ts'
-import { BuiltinAgentBackendRegistry, type BuiltinAgentBackendProvider } from './backend.ts'
+import { BuiltinAgentBackendRegistry, parseBuiltinAgentBackend, type BuiltinAgentBackendProvider } from './backend.ts'
 
+export { agentBackendProjectionDefinition } from './backend-session.ts'
 export { agentPresetProjectionDefinition } from './session.ts'
 export { entryListProblem, type PresetDefinition } from './definition.ts'
 export { auditRows, leakedServices, livePresetMounts, type PresetMount, type RowAudit } from './mount.ts'
@@ -125,9 +127,11 @@ export class AgentPresetRegistry extends TypertRemoteService {
     super(ctx, 'agentPresets')
     this.owner = ctx
     ctx.sessionProjections.register(agentPresetProjectionDefinition)
+    ctx.sessionProjections.register(agentBackendProjectionDefinition)
     ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
     ctx.on('session/event', (session, event) => {
       if (event.type === 'agent-preset/selected') ctx.emit('agent-preset/selected', session.id, event.data.agentPreset)
+      if (event.type === 'agent-backend/selected') ctx.emit('agent-backend/selected', session.id, event.data.agentBackend)
     })
   }
 
@@ -425,6 +429,31 @@ export class AgentPresetRegistry extends TypertRemoteService {
    * @param agentPreset Requested identity.
    * @returns Committed preset identity.
    */
+  /**
+   * Select an execution backend before a session starts its first turn.
+   * @param agent Target agent.
+   * @param agentBackend Requested backend id.
+   * @returns Committed backend id.
+   */
+  @Remote('selectBackend')
+  async selectBackend(agent: Agent, agentBackend: string): Promise<string> {
+    const id = parseBuiltinAgentBackend(agentBackend)
+    const row = this.backends.resolve(id)
+    const turn = (this.switches.get(agent.id) ?? Promise.resolve()).then(async () => {
+      const boundary = this.owner.sessionProjections.stateOf(agent.session, 'turnBoundary')
+      if (boundary !== undefined && (boundary.openTurnStartSeq !== null || boundary.lastTurn > 0)) {
+        throw new RemoteError('agent-backend/locked', 'This session has already started', { sessionId: agent.id, agentBackend: id })
+      }
+      agent.session.append('agent-backend/selected', { agentBackend: id })
+      return row.id
+    })
+    const guard = turn.catch(() => undefined)
+    this.switches.set(agent.id, guard)
+    try { return await turn } finally {
+      if (this.switches.get(agent.id) === guard) this.switches.delete(agent.id)
+    }
+  }
+
   @Remote('select')
   async select(agent: Agent, agentPreset: string): Promise<string> {
     const turn = (this.switches.get(agent.id) ?? Promise.resolve()).then(async () => {

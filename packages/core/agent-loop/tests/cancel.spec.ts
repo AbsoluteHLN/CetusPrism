@@ -8,7 +8,7 @@ import { ToolCallId, createUserMessage, expandAssistantStream } from '@deepseek-
  * @module dsh-agent-loop/tests/cancel
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
 import SessionStore, { Session, SessionId, SessionLogOffset, TurnEndReason } from '@deepseek-ai/dsh-session'
@@ -186,6 +186,21 @@ describe('Agent.cancel()', () => {
     send(agent, 'wake it')
     await idle
     expect(userTexts(agent)).toEqual(['wake it'])
+    expect(adapter.requests).toHaveLength(1)
+  })
+
+  it('cancel({ kind: parent, keepInbox: true }) after steer during hang reaches idle and retains next-step', async () => {
+    const adapter = new MockAdapter(['hang', textResponse('after interrupt')])
+    const ctx = await harness(adapter)
+    const agent = await ctx.agentLoop.create(SessionId('steer-then-parent-cancel'), { provider: 'mock', model: 'mock' })
+
+    send(agent, 'active')
+    await new Promise(resolve => setTimeout(resolve, 30))
+    const steered = createUserMessage({ content: [{ type: 'text', text: 'retained follow-up' }], source: { kind: 'user' } })
+    agent.steer(steered)
+    agent.cancel({ kind: 'parent' }, { keepInbox: true })
+    await vi.waitFor(() => { expect(agent.status).toBe('idle') }, { timeout: 5000 })
+    expect(agent.inbox.nextStep.some(message => message.id === steered.id)).toBe(true)
     expect(adapter.requests).toHaveLength(1)
   })
 

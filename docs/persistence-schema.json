@@ -4,7 +4,7 @@
     {
       "key": "SessionHeader",
       "kind": "header",
-      "digest": "22c6899a78214dd841c266348ae997027ef391174ddb21127f1b71dc1b362824",
+      "digest": "da99dfd2d65a70312039730b5091a9d572b17e2eb153c8479b384463231d86bc",
       "schema": {
         "root": 0,
         "nodes": [
@@ -12,52 +12,77 @@
             "kind": "object",
             "properties": [
               {
-                "name": "agentPreset",
+                "name": "agentBackend",
                 "type": 1,
+                "optional": true
+              },
+              {
+                "name": "agentPreset",
+                "type": 5,
                 "optional": true
               },
               {
                 "name": "createdAt",
-                "type": 2,
+                "type": 6,
                 "optional": false
               },
               {
                 "name": "cwd",
-                "type": 1,
+                "type": 5,
                 "optional": true
               },
               {
                 "name": "delegationDepth",
-                "type": 2,
+                "type": 6,
                 "optional": true
               },
               {
                 "name": "id",
-                "type": 1,
+                "type": 5,
                 "optional": false
               },
               {
                 "name": "isSeeded",
-                "type": 3,
+                "type": 7,
                 "optional": false
               },
               {
                 "name": "origin",
-                "type": 4,
+                "type": 8,
                 "optional": true
               },
               {
                 "name": "parentSession",
-                "type": 1,
+                "type": 5,
                 "optional": true
               },
               {
                 "name": "version",
-                "type": 5,
+                "type": 9,
                 "optional": false
               }
             ],
             "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
           },
           {
             "kind": "primitive",
@@ -327,6 +352,92 @@
               }
             ],
             "indices": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "event:agent-backend/selected",
+      "kind": "event",
+      "event": "agent-backend/selected",
+      "surface": false,
+      "digest": "b0fa09cd615a114f804a268ac1efef9dd62ae11a7b8ff923298ba0d41701543a",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 6,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 7,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 7,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 8,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentBackend",
+                "type": 2,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "agent-backend/selected"
           }
         ]
       }
@@ -22493,7 +22604,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:206"
+        "packages/core/session/src/types.ts:212"
       ]
     },
     {
@@ -23240,7 +23351,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:204"
+        "packages/core/session/src/types.ts:210"
       ]
     },
     {
@@ -33036,7 +33147,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:427"
+        "packages/core/session/src/types.ts:433"
       ]
     },
     {
@@ -37305,7 +37416,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:341"
+        "packages/core/session/src/types.ts:347"
       ]
     },
     {
@@ -38030,7 +38141,7 @@
         "packages/core/session/src/types.ts#TurnEndCancelCause"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:196"
+        "packages/core/session/src/types.ts:202"
       ]
     },
     {
@@ -38590,91 +38701,6 @@
       },
       "names": [],
       "sources": []
-    },
-    {
-      "digest": "22c6899a78214dd841c266348ae997027ef391174ddb21127f1b71dc1b362824",
-      "schema": {
-        "root": 0,
-        "nodes": [
-          {
-            "kind": "object",
-            "properties": [
-              {
-                "name": "agentPreset",
-                "type": 1,
-                "optional": true
-              },
-              {
-                "name": "createdAt",
-                "type": 2,
-                "optional": false
-              },
-              {
-                "name": "cwd",
-                "type": 1,
-                "optional": true
-              },
-              {
-                "name": "delegationDepth",
-                "type": 2,
-                "optional": true
-              },
-              {
-                "name": "id",
-                "type": 1,
-                "optional": false
-              },
-              {
-                "name": "isSeeded",
-                "type": 3,
-                "optional": false
-              },
-              {
-                "name": "origin",
-                "type": 4,
-                "optional": true
-              },
-              {
-                "name": "parentSession",
-                "type": 1,
-                "optional": true
-              },
-              {
-                "name": "version",
-                "type": 5,
-                "optional": false
-              }
-            ],
-            "indices": []
-          },
-          {
-            "kind": "primitive",
-            "type": "string"
-          },
-          {
-            "kind": "primitive",
-            "type": "number"
-          },
-          {
-            "kind": "primitive",
-            "type": "boolean"
-          },
-          {
-            "kind": "literal",
-            "value": "subagent"
-          },
-          {
-            "kind": "literal",
-            "value": 5
-          }
-        ]
-      },
-      "names": [
-        "packages/core/session/src/types.ts#SessionHeader"
-      ],
-      "sources": [
-        "packages/core/session/src/types.ts:94"
-      ]
     },
     {
       "digest": "234142ee4f996f38cc9fa3b8b3e3de29b03c9aefe5ebf6c224eddd564505aa85",
@@ -44226,7 +44252,7 @@
         "packages/core/session/src/types.ts#SurfaceOp"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:462"
+        "packages/core/session/src/types.ts:468"
       ]
     },
     {
@@ -44453,6 +44479,20 @@
           {
             "kind": "literal",
             "value": "approval/policy"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
+      "digest": "36ee6e1f716ec7a5967b5e8368aa8218c1e2a5f81aad6d68d910947f9599a3d5",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "literal",
+            "value": "agent-backend/selected"
           }
         ]
       },
@@ -49330,6 +49370,49 @@
       "sources": []
     },
     {
+      "digest": "4565043e3d6f69ddaf9d30bf4c0241bb233dd6ef69d8bf701fcf6fd2145458c8",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentBackend",
+                "type": 1,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
+          }
+        ]
+      },
+      "names": [],
+      "sources": [
+        "packages/preset/agent-preset-registry/src/backend-session.ts:18"
+      ]
+    },
+    {
       "digest": "45f2a07ea94573123b6ae14db787a40062dec3834f36d8be92c523d40ba28448",
       "schema": {
         "root": 0,
@@ -51979,7 +52062,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:193"
+        "packages/core/session/src/types.ts:199"
       ]
     },
     {
@@ -53692,7 +53775,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:375"
+        "packages/core/session/src/types.ts:381"
       ]
     },
     {
@@ -53731,7 +53814,7 @@
         "packages/core/session/src/types.ts#RequestHeaderReason"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:273"
+        "packages/core/session/src/types.ts:279"
       ]
     },
     {
@@ -54645,7 +54728,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:355"
+        "packages/core/session/src/types.ts:361"
       ]
     },
     {
@@ -54749,7 +54832,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:221"
+        "packages/core/session/src/types.ts:227"
       ]
     },
     {
@@ -63630,7 +63713,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:330"
+        "packages/core/session/src/types.ts:336"
       ]
     },
     {
@@ -63657,7 +63740,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:191"
+        "packages/core/session/src/types.ts:197"
       ]
     },
     {
@@ -63707,7 +63790,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:192"
+        "packages/core/session/src/types.ts:198"
       ]
     },
     {
@@ -65094,7 +65177,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:212"
+        "packages/core/session/src/types.ts:218"
       ]
     },
     {
@@ -70717,7 +70800,7 @@
         "packages/core/session/src/types.ts#EpochHeader"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:240"
+        "packages/core/session/src/types.ts:246"
       ]
     },
     {
@@ -70954,6 +71037,20 @@
           {
             "kind": "literal",
             "value": "tmux-context"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
+      "digest": "9f920a11d66a56f192a39659f354cb90bc434cb9e51d9b207f9b477ef8c08cac",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "literal",
+            "value": "zcode"
           }
         ]
       },
@@ -74713,7 +74810,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:311"
+        "packages/core/session/src/types.ts:317"
       ]
     },
     {
@@ -74983,7 +75080,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:383",
+        "packages/core/session/src/types.ts:389",
         "packages/core/tools/src/types.ts:24"
       ]
     },
@@ -75933,7 +76030,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:214",
+        "packages/core/session/src/types.ts:220",
         "packages/llm/llm/src/types.ts:159"
       ]
     },
@@ -76168,7 +76265,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:390"
+        "packages/core/session/src/types.ts:396"
       ]
     },
     {
@@ -76239,7 +76336,7 @@
         "packages/interaction/commands/src/types.ts#CommandSource"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:190",
+        "packages/core/session/src/types.ts:196",
         "packages/interaction/commands/src/types.ts:75",
         "packages/interaction/commands/src/types.ts:79",
         "packages/llm/llm/src/message.ts:111",
@@ -79557,6 +79654,90 @@
       ]
     },
     {
+      "digest": "b0fa09cd615a114f804a268ac1efef9dd62ae11a7b8ff923298ba0d41701543a",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "data",
+                "type": 1,
+                "optional": false
+              },
+              {
+                "name": "ignorable",
+                "type": 6,
+                "optional": true
+              },
+              {
+                "name": "seq",
+                "type": 7,
+                "optional": false
+              },
+              {
+                "name": "time",
+                "type": 7,
+                "optional": false
+              },
+              {
+                "name": "type",
+                "type": 8,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentBackend",
+                "type": 2,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
+          },
+          {
+            "kind": "literal",
+            "value": true
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "literal",
+            "value": "agent-backend/selected"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
       "digest": "b158f3ff6923714807c0d73882f0b05dc87f8fa85c9e90814852d48bbc866081",
       "schema": {
         "root": 0,
@@ -79605,7 +79786,7 @@
         "packages/core/session/src/types.ts#RequestContext"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:254"
+        "packages/core/session/src/types.ts:260"
       ]
     },
     {
@@ -80786,7 +80967,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:202"
+        "packages/core/session/src/types.ts:208"
       ]
     },
     {
@@ -84605,7 +84786,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:464"
+        "packages/core/session/src/types.ts:470"
       ]
     },
     {
@@ -92242,6 +92423,116 @@
       "sources": []
     },
     {
+      "digest": "da99dfd2d65a70312039730b5091a9d572b17e2eb153c8479b384463231d86bc",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "object",
+            "properties": [
+              {
+                "name": "agentBackend",
+                "type": 1,
+                "optional": true
+              },
+              {
+                "name": "agentPreset",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "createdAt",
+                "type": 6,
+                "optional": false
+              },
+              {
+                "name": "cwd",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "delegationDepth",
+                "type": 6,
+                "optional": true
+              },
+              {
+                "name": "id",
+                "type": 5,
+                "optional": false
+              },
+              {
+                "name": "isSeeded",
+                "type": 7,
+                "optional": false
+              },
+              {
+                "name": "origin",
+                "type": 8,
+                "optional": true
+              },
+              {
+                "name": "parentSession",
+                "type": 5,
+                "optional": true
+              },
+              {
+                "name": "version",
+                "type": 9,
+                "optional": false
+              }
+            ],
+            "indices": []
+          },
+          {
+            "kind": "union",
+            "types": [
+              2,
+              3,
+              4
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
+          },
+          {
+            "kind": "primitive",
+            "type": "string"
+          },
+          {
+            "kind": "primitive",
+            "type": "number"
+          },
+          {
+            "kind": "primitive",
+            "type": "boolean"
+          },
+          {
+            "kind": "literal",
+            "value": "subagent"
+          },
+          {
+            "kind": "literal",
+            "value": 5
+          }
+        ]
+      },
+      "names": [
+        "packages/core/session/src/types.ts#SessionHeader"
+      ],
+      "sources": [
+        "packages/core/session/src/types.ts:94"
+      ]
+    },
+    {
       "digest": "dacf3d5f3e4ff619c1320e64a48dec5e7ecd7870bece65fbd449a0e63adfa521",
       "schema": {
         "root": 0,
@@ -92317,6 +92608,40 @@
       },
       "names": [],
       "sources": []
+    },
+    {
+      "digest": "db14e06e40f33ca6f53be7b96d2e22601005a09cda31693511e94a66e9a47fc5",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "union",
+            "types": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "kind": "literal",
+            "value": "dsh"
+          },
+          {
+            "kind": "literal",
+            "value": "pi"
+          },
+          {
+            "kind": "literal",
+            "value": "zcode"
+          }
+        ]
+      },
+      "names": [
+        "packages/preset/agent-preset-registry/src/backend.ts#BuiltinAgentBackendId"
+      ],
+      "sources": [
+        "packages/preset/agent-preset-registry/src/backend.ts:16"
+      ]
     },
     {
       "digest": "db6c5246911d47a7969f6b4cb47c7d0dbbde75c402710b22ace3672fa97bebe0",
@@ -93871,7 +94196,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:297"
+        "packages/core/session/src/types.ts:303"
       ]
     },
     {
@@ -93922,7 +94247,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:361"
+        "packages/core/session/src/types.ts:367"
       ]
     },
     {
@@ -93933,6 +94258,20 @@
           {
             "kind": "literal",
             "value": "instruction-following"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
+      "digest": "e55a7f0685b2c019afa2339018e476b5c1b347a013754b38929ea0f54d8426f0",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "literal",
+            "value": "pi"
           }
         ]
       },
@@ -94637,7 +94976,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:196"
+        "packages/core/session/src/types.ts:202"
       ]
     },
     {
@@ -94770,7 +95109,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:228"
+        "packages/core/session/src/types.ts:234"
       ]
     },
     {
@@ -95076,8 +95415,8 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:299",
-        "packages/core/session/src/types.ts:301"
+        "packages/core/session/src/types.ts:305",
+        "packages/core/session/src/types.ts:307"
       ]
     },
     {
@@ -95419,7 +95758,7 @@
         "packages/core/session/src/types.ts#TurnEndReason"
       ],
       "sources": [
-        "packages/core/session/src/types.ts:232"
+        "packages/core/session/src/types.ts:238"
       ]
     },
     {
@@ -96106,7 +96445,7 @@
       },
       "names": [],
       "sources": [
-        "packages/core/session/src/types.ts:288",
+        "packages/core/session/src/types.ts:294",
         "packages/deliverables/workspace-changes/src/types.ts:106"
       ]
     },
@@ -96615,6 +96954,20 @@
           {
             "kind": "literal",
             "value": "agent-instructions"
+          }
+        ]
+      },
+      "names": [],
+      "sources": []
+    },
+    {
+      "digest": "fbee7e6083fe80774283e395bb81e4f27de147eb3468209d55de66fdd750b51b",
+      "schema": {
+        "root": 0,
+        "nodes": [
+          {
+            "kind": "literal",
+            "value": "dsh"
           }
         ]
       },

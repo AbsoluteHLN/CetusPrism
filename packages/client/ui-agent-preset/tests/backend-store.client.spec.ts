@@ -30,7 +30,7 @@ function answer(rows: readonly AgentBackendRow[]): Promise<unknown> {
 describe('execution backend catalog', () => {
   it('reads the catalog and keeps every backend visible', async () => {
     const ctx = contextWith(() => answer(BACKENDS))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     const state = controller.store.getSnapshot()
     expect(state.status).toBe('ready')
@@ -40,7 +40,7 @@ describe('execution backend catalog', () => {
 
   it('reports a deployment without backends as unavailable rather than failing', async () => {
     const ctx = contextWith(() => answer([]))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     expect(controller.store.getSnapshot().status).toBe('unavailable')
   })
@@ -59,7 +59,7 @@ describe('execution backend catalog', () => {
       ok: false as const,
       error: new RemoteError('gateway/internal', 'host disconnected', {}),
     }))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     expect(controller.store.getSnapshot()).toMatchObject({ status: 'error', error: 'host disconnected' })
   })
@@ -68,7 +68,7 @@ describe('execution backend catalog', () => {
 describe('execution backend selection', () => {
   it('refuses a backend with no runtime and keeps the reason', async () => {
     const ctx = contextWith(() => answer(BACKENDS))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     expect(await controller.select('pi')).toBe('Pi runtime is not configured')
     expect(controller.store.getSnapshot().refusal).toBe('Pi runtime is not configured')
@@ -77,21 +77,21 @@ describe('execution backend selection', () => {
 
   it('refuses an incompatible runtime with the host reason', async () => {
     const ctx = contextWith(() => answer(BACKENDS))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     expect(await controller.select('zcode')).toBe('protocol version 2 is not supported')
   })
 
   it('refuses an unknown backend', async () => {
     const ctx = contextWith(() => answer(BACKENDS))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     expect(await controller.select('opencode')).toBe('unknown agent backend: opencode')
   })
 
   it('keeps DSH selected and clears a refusal', async () => {
     const ctx = contextWith(() => answer(BACKENDS))
-    const controller = new AgentBackendSeatController(ctx)
+    const controller = new AgentBackendSeatController(ctx, () => undefined)
     await controller.load()
     await controller.select('pi')
     controller.dismissRefusal()

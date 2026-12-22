@@ -26,6 +26,7 @@ import {
 import {
   TeamModelRestrictionCardController, type TeamModelRestrictionSettings,
 } from './team-model-restriction-card-controller.ts'
+import { TeamProfilesCardController, type TeamAgentProfileSettings } from './team-profiles-card-controller.ts'
 import { en, zh, type SubagentSettingsLocaleKey } from './locales.ts'
 
 export type { SubagentCardProps } from './SubagentCard.tsx'
@@ -35,6 +36,7 @@ export type {
   SubagentModelSelectionCardFace, SubagentModelSelectionCardState, SubagentModelSelectionSettings,
 } from './subagent-model-selection-card-controller.ts'
 export type { TeamModelRestrictionFace, TeamModelRestrictionState, TeamModelRestrictionSettings } from './team-model-restriction-card-controller.ts'
+export type { TeamProfilesCardFace, TeamProfilesCardState, TeamAgentProfileSettings } from './team-profiles-card-controller.ts'
 export type { SubagentSettingsLocaleKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -69,11 +71,13 @@ export function apply(ctx: ClientContext): void {
     ctx.configForms.get(SUBAGENT_MODEL_SELECTION_NS),
     ctx,
   )
+  const agentTeamScope = ctx.configForms.get<TeamModelRestrictionSettings & { profiles?: TeamAgentProfileSettings[] }>('agent-team')
   const teamModels = new TeamModelRestrictionCardController(
-    ctx.configForms.get<TeamModelRestrictionSettings>('agent-team'),
+    agentTeamScope,
     ctx.configForms.get(SUBAGENT_MODEL_SELECTION_NS),
     ctx,
   )
+  const teamProfiles = new TeamProfilesCardController(agentTeamScope, ctx)
   const limitsFace = limits.inject()
   const modelsFace = models.inject()
   // The model catalogue is not part of any settings section: adapters come and
@@ -92,6 +96,7 @@ export function apply(ctx: ClientContext): void {
   )
   ctx.effect(() => () => { models.dispose() }, 'ui-settings-subagent: model preference')
   ctx.effect(() => () => { teamModels.dispose() }, 'ui-settings-subagent: Team model restriction')
+  ctx.effect(() => () => { teamProfiles.dispose() }, 'ui-settings-subagent: Team profiles')
   ctx.effect(
     () => ctx.remote.$on('llm/adapters-updated', () => { teamModels.refreshCatalog() }),
     'ui-settings-subagent: Team model catalog invalidations',
@@ -110,6 +115,6 @@ export function apply(ctx: ClientContext): void {
     order: 30,
     label: () => t('subagentTitle'),
     locale: NS,
-    inject: () => subagentCardFace(limitsFace, modelsFace, teamModels.inject()),
+    inject: () => subagentCardFace(limitsFace, modelsFace, teamModels.inject(), teamProfiles.inject()),
   }, SubagentSection))), 'ui-settings-subagent: page')
 }

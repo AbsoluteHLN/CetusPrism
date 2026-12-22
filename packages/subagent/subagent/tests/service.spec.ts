@@ -128,6 +128,13 @@ describe('SubagentRuntime', () => {
       .rejects.toMatchObject({ code: 'NO_PROVIDER' })
   })
 
+  it('lists registered provider names for Team settings and spawn validation', async () => {
+    const { subagents } = await service()
+    subagents.registerProvider(new StubProvider('spawn'))
+    subagents.registerProvider(new StubProvider('fork'))
+    expect(subagents.listProvidersRemote()).toEqual({ providers: ['spawn', 'fork'] })
+  })
+
   it('resolves the one-shot descriptor and exposes no provider continuation operations', async () => {
     const { subagents } = await service()
     const provider = new StubProvider('one-shot')

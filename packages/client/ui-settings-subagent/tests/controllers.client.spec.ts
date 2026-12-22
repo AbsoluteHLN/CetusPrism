@@ -13,6 +13,10 @@ import {
   TeamModelRestrictionCardController,
   type TeamModelRestrictionSettings,
 } from '../src/client/team-model-restriction-card-controller.ts'
+import {
+  TeamProfilesCardController,
+  type TeamProfilesNamespace,
+} from '../src/client/team-profiles-card-controller.ts'
 
 /** Make the stub behave like a Host that accepts every write. */
 function acceptWrites<T>(host: StubConfigForm<T>): void {
@@ -53,17 +57,43 @@ function modelsApi(options: {
   groups?: readonly {
     id: string
     name: string
-    models: readonly { id: string; name: string }[]
+    models: readonly {
+      id: string
+      name: string
+      reasoning?: { efforts: readonly { id: string; name: string }[] }
+    }[]
   }[]
   failures?: readonly { id: string; name: string; message: string }[]
   error?: string
+  providers?: readonly string[]
+  presets?: readonly { id: string }[]
 } = {}) {
   const models = vi.fn(() => Promise.resolve({
     ...(options.error === undefined
       ? { ok: true as const, value: { groups: options.groups ?? [], failures: options.failures ?? [] } }
       : { ok: false as const, error: new RemoteError('gateway/internal', options.error, {}) }),
   }))
-  return { ctx: ctxWith({ session: { modelCatalog: models } }), models }
+  const listProviders = vi.fn(() => Promise.resolve({
+    ok: true as const,
+    value: { providers: options.providers ?? ['spawn', 'fork'] },
+  }))
+  const list = vi.fn(() => Promise.resolve({
+    ok: true as const,
+    value: { presets: (options.presets ?? [{ id: 'standard' }]).map((row, index) => ({
+      id: row.id,
+      isDefault: index === 0,
+    })) },
+  }))
+  return {
+    ctx: ctxWith({
+      session: { modelCatalog: models },
+      subagents: { listProviders },
+      agentPresets: { list },
+    }),
+    models,
+    listProviders,
+    list,
+  }
 }
 
 function deferred<T>() {
@@ -554,12 +584,17 @@ describe('TeamModelRestrictionCardController', () => {
     expect(state().dirty).toBe(false)
     face.toggleModel('alpha\0fast')
     face.setDefault('alpha:fast')
+    face.toggleBackend('spawn')
+    face.togglePreset('standard')
     face.save()
 
     await vi.waitFor(() => { expect(state().saving).toBe(false) })
     expect(team.mutate).toHaveBeenCalledWith([
       { op: 'set', path: ['allowedModels'], value: [{ provider: 'alpha', model: 'fast' }] },
       { op: 'set', path: ['defaultModel'], value: { provider: 'alpha', model: 'fast' } },
+      { op: 'set', path: ['allowedEfforts'], value: [] },
+      { op: 'set', path: ['allowedBackends'], value: ['spawn'] },
+      { op: 'set', path: ['allowedPresets'], value: ['standard'] },
     ], 7)
     expect(team.scope.getSnapshot().value).toMatchObject({
       allowedModels: [{ provider: 'alpha', model: 'fast' }],
@@ -670,5 +705,41 @@ describe('shared Subagent card actions', () => {
     await vi.waitFor(() => { expect(state()).toMatchObject({ saving: false, dirty: false, failed: false }) })
     expect(limits.mutate).toHaveBeenCalledOnce()
     expect(models.mutate).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('TeamProfilesCardController', () => {
+  it('stages profiles and saves them to agent-team.profiles', async () => {
+    const host = stubConfigForm<TeamProfilesNamespace>()
+    acceptWrites(host)
+    host.publish({ status: 'ready', writable: true, revision: 0, value: { profiles: [] }, user: {} })
+    const api = modelsApi()
+    const controller = new TeamProfilesCardController(host.scope, api.ctx)
+    const face = controller.inject()
+    await vi.waitFor(() => { expect(face.hooks.teamProfilesCard.getSnapshot().directoryStatus).toBe('ready') })
+    face.addProfile()
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'id', 'reviewer')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'name', 'reviewer')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'description', 'Reviews changes')
+    face.editProfile(face.hooks.teamProfilesCard.getSnapshot().profiles[0]!.clientKey, 'backend', 'spawn')
+    expect(face.hooks.teamProfilesCard.getSnapshot()).toMatchObject({
+      dirty: true, invalid: false, writable: true, available: true,
+    })
+    face.save()
+    await vi.waitFor(() => { expect(face.hooks.teamProfilesCard.getSnapshot().dirty).toBe(false) })
+    expect(host.mutate).toHaveBeenCalledWith(
+      [{
+        op: 'set',
+        path: ['profiles'],
+        value: [{
+          id: 'reviewer',
+          name: 'reviewer',
+          description: 'Reviews changes',
+          backend: 'spawn',
+        }],
+      }],
+      0,
+    )
+    controller.dispose()
   })
 })

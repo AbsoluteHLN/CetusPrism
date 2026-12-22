@@ -208,7 +208,7 @@ S0.11 的 400 在界面上只显示原始 JSON。规格要求：
 | S4.1.3 | 档案**运行实例**继续走 Team Lead Session 日志（`agent-team/src/journal.ts:60-72`），遵守 `model-visible ⟺ logged` 不变量（`journal.ts:65-69`）。 |
 | S4.1.4 | 档案可**按 id 跨会话寻址**（这正是「存智能体信息的配置环境」的落点），成员快照新增 `profileId` 引用（`types.ts:64-78`）。 |
 | S4.1.5 | 成员名规则改为「档案已定义的名字」语义：**同一 Team 内名字唯一**（含失败成员，失败成员仍占用名字与名额——这是仓库既有契约，`team.spec.ts` 有用例钉住）。解除的是「跨 Team 的一次性占用」：档案是部署声明，可在任何 Team 再次实例化；同一 Team 内的复用走 S4.2 的 resume，而不是再起一个同名成员。 |
-| S4.1.6 | 设置区新增档案卡片，读改路径复用既有 settings form 范式（参考 `packages/client/ui-settings-subagent/src/client/team-model-restriction-card-controller.ts`）。**本轮未实现（延后）**：档案的读写落点已由 S4.1.2 的 profile patch 满足，UI 卡片是可选的便利面，不阻塞其余三项。 |
+| S4.1.6 | 设置区新增档案卡片，读改路径复用既有 settings form 范式（参考 `team-model-restriction-card-controller.ts`）。**已实现（2026-12-21）**：`TeamProfilesCardController` / `TeamProfilesFields`，写入 `agent-team.profiles`；见 `dev-docs/2026-12-21-fe-be-alignment-round.zh.md`。 |
 | S4.1.7 | **档案字段与请求冲突的统一口径：档案声明的值优先，冲突即报 `TEAM_PROFILE_CONFLICT`，不做静默覆盖。** name 与 backend 一直如此（`roster.ts` 的档案冲突检查块）；`preset` 曾是全函数唯一的例外——请求 preset 静默覆盖档案 preset，同一 `profile_id` 因此可以被请求改写出另一种身份，与「同一档案按 id 跨会话寻址」（S4.1.4）的前提相抵触。2026-10-23 补齐为同一口径：**档案赢，冲突报错**。<br>**范围字段不适用此口径**：`allowedEfforts` 是「档案给范围、请求在范围内选」（档案范围在 Team 范围之上再收窄），与单值身份字段（name / backend / preset）不是一回事，不要套用。 |
 
 ### 4.4 S4.2 长期驻留与复用
@@ -228,7 +228,7 @@ S0.11 的 400 在界面上只显示原始 JSON。规格要求：
 |---|---|
 | S4.3.1 | 「范围」是三层独立的白名单，均为**集合语义**（不做区间）：`allowedEfforts`、`allowedBackends`、`allowedPresets`。 |
 | S4.3.2 | `allowedEfforts` 的权威顺序：模型广告过的档位 ∩ Host 允许 ∩ Team 允许 ∩ 显式请求。既有三层交集（`roster.ts:285-319`）在此之上多一个「Team 允许集合」判定。 |
-| S4.3.3 | `allowedBackends` 约束的是**执行后端**（`provider` 字段在 Team 里是 spawn/fork 后端，与 LLM provider 已被刻意分离，见 `types.ts:71-72`），不是 LLM provider。取值必须来自实际存在的后端目录，否则拒绝。 |
+| S4.3.3 | `allowedBackends` 约束的是 **子代理 provider**（`spawn` / `fork` 等，`registerProvider` 目录；档案 `backend` 字段同义），**不是** Composer 会话底座 `dsh|pi|zcode`（`registerBackend`）。与 LLM `provider` 亦分离（见 `types.ts`）。取值必须来自 `subagents.listProviders`，否则拒绝。正交关系见 `dev-docs/2026-12-21-fe-be-alignment-round.zh.md` §1.1。 |
 | S4.3.4 | `allowedPresets` 约束 Agent 预设；Team 侧当前完全不感知 preset（`packages/preset/agent-preset/src/index.ts` 无 Team 引用），需新增引用。 |
 | S4.3.5 | 工具参数（`tool-agent-team/src/index.ts:285-306`）增可选 `backend` / `preset` / `effort`；`list_subagent_models` 的输出（`tool-subagent/src/list-models.ts:75-80`）标注每个模型是否落在允许范围内。 |
 | S4.3.6 | UI：`team-model-restriction-card-controller.ts` 从「provider/model 两级」扩到「provider/model/档位/后端」四级。 |
@@ -267,10 +267,10 @@ S0.11 的 400 在界面上只显示原始 JSON。规格要求：
 | S4.1 档案 | **已实现**（2026-10-23 补一处） | 新模块 `packages/experimental/agent-team/src/profile.ts`（`AgentProfileRegistry`）；配置项 `profiles`；`TeamMemberSnapshot.profileId` / `TeamMemberView.profileId` / `TeamMemberProjection.profileId`；`spawnTeammate({ profileId })` 走档案取名/描述/底座/路由，冲突报 `TEAM_PROFILE_CONFLICT`，未声明报 `TEAM_PROFILE_UNKNOWN`。**补**：档案字段的冲突口径补齐到 `preset`（见 S4.1.7）——档案 preset 优先，请求带不同 preset 报 `TEAM_PROFILE_CONFLICT`；此前请求静默覆盖档案，同一 `profile_id` 可被请求改写出另一种身份 |
 | S4.2 驻留复用 | **已实现**（2026-10-23 补三处） | `TeamMemberPhase` 增 `dormant`；`roster.release()` / `roster.resume()`（resume 经 `ctx.subagents.sendMessage` 冷复原持久化子 Session）；投影允许 `active → dormant → active`；`stateVersion` 5 → 6。**补**：① 单播投递读目标相位，dormant 不冷复原（`mailbox.ts` `dispatchOnce`），dormant 成员的邮件留在持久队列等复活送达；② `resume()` 先记 `active` 再提交提示，失败回写 `dormant`——否则复活的成员在创建瞬间相位仍是 `dormant`，`tryMembership` 拒绝 → Team 工具不安装；③ resume 失败把失败原因写进成员行的 `error` 字段（此前只回写相位，原因只活在当次工具结果里，会话重启后无据可查），后续 resume 成功会清掉这条过期原因 |
 | S4.3 模式范围 | **已实现**（2026-10-23 补一处） | 新模块 `src/range.ts`（`checkRanges`）；配置项 `allowedEfforts` / `allowedBackends` / `allowedPresets`；档案自身的 `allowedEfforts` 在 Team 限制之上再收窄；越界分别报 `TEAM_EFFORT_NOT_ALLOWED` / `TEAM_BACKEND_NOT_ALLOWED` / `TEAM_PRESET_NOT_ALLOWED`。**补**：`allowedBackends` 的取值还要过一遍「实际存在的后端目录」（`ctx.subagents.list()`，`roster.ts`），不在目录里的后端在**成员行创建之前**就被拒（`TEAM_BACKEND_NOT_AVAILABLE`）——此前它会先落一条 `provisioning` 成员行，再因 provider 找不到而失败成 `failed`，**失败成员照样占名字与名额** |
-| S4.3.6 设置区四级卡片 | **延后** | 控制器仍停在 provider/model 两级（`packages/client/ui-settings-subagent/src/client/team-model-restriction-card-controller.ts`），未扩到「provider/model/档位/后端」四级。Team 侧的范围机制（`allowedEfforts` / `allowedBackends`）本身已实现并有守卫，卡片是可选便利面 |
+| S4.3.6 设置区四级卡片 | **已实现（2026-12-21）** | `ui-settings-subagent` 在团队专属限制中编辑模型路由、`allowedEfforts`、`allowedBackends`、`allowedPresets`；执行后端目录来自 `subagents.listProviders` Remote。见 `dev-docs/2026-12-21-fe-be-alignment-round.zh.md` |
 | S4.4 群聊 | **已实现**（2026-10-23 补一处） | `mailbox.broadcast()`：一条持久广播记录 + 每目标一条投递边；复用既有邮箱链（先落盘、按目标串行、目标去重、冷恢复重投）；上限按展开后目标数计；新增事件 `team/message/broadcast` / `team/message/broadcast-delivered`。**补**：跨目标投递由「首个失败即返回」改为**逐目标独立尝试 + 聚合返回**，一个不可达目标不再挡住同一次投递里的后续目标（口径见 S4.4.7；三条验收断言钉在 `upgrade.spec.ts` 的「delivers a broadcast past an unreachable target in the same drive」） |
 | 工具层 | **已实现** | `tool-agent-team` 新增 `list_agent_profiles` / `release_teammate` / `reactivate_teammate` / `broadcast_message`；`spawn_teammate` 增 `profile_id` / `preset` / `backend`；`list_agents` 输出带 `dormant` / `resumable` / `profile_id` / `preset` |
-| 设置区档案卡片 | **延后** | 见 S4.1.6：profile patch 已提供「存智能体信息的配置环境」，UI 卡片是可选便利面 |
+| 设置区档案卡片 | **已实现（2026-12-21）** | `TeamProfilesCardController`；与 S4.1.6 / `dev-docs/2026-12-21-fe-be-alignment-round.zh.md` 一致 |
 
 **未改动的既有契约**：成员名在同一 Team 内唯一（含失败成员）；`maxMembers` 计入 dormant 成员；Team 事件 log-only；
 `model-visible ⟺ logged` 不变量；投递仍只有一条邮箱链。

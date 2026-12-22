@@ -9,6 +9,7 @@ import { formLabels } from './locales.ts'
 import { SubagentLimitsFields } from './SubagentLimitsFields.tsx'
 import { SubagentModelSelectionFields } from './SubagentModelSelectionFields.tsx'
 import { TeamModelRestrictionFields } from './TeamModelRestrictionFields.tsx'
+import { TeamProfilesFields } from './TeamProfilesFields.tsx'
 import { subagentCardShell, type SubagentCardFace } from './subagent-card-controller.ts'
 import css from './SubagentCard.module.css'
 
@@ -36,9 +37,10 @@ export function SubagentCard(props: SubagentCardProps) {
   const limits = props.useSubagentLimitsCard(snapshot => snapshot)
   const models = props.useSubagentModelSelectionCard(snapshot => snapshot)
   const teamModels = props.useTeamModelRestrictionCard(snapshot => snapshot)
+  const teamProfiles = props.useTeamProfilesCard(snapshot => snapshot)
   const headingId = useId()
   if (props.view === 'summary') return t('subagentDescription')
-  const state = subagentCardShell(limits, models, teamModels)
+  const state = subagentCardShell(limits, models, teamModels, teamProfiles)
   return (
     <SettingsForm labels={formLabels(t)}
       state={state} onSave={props.save} onDiscard={props.discard}>
@@ -65,7 +67,20 @@ export function SubagentCard(props: SubagentCardProps) {
           <section className={css.section} aria-labelledby={`${headingId}-team-models`}>
             <h3 className={css.heading} id={`${headingId}-team-models`}>{t('teamModelRestrictionTitle')}</h3>
             <TeamModelRestrictionFields t={t} state={{ ...teamModels, saving: state.saving }}
-              toggleModel={props.toggleTeamModel} setDefault={props.setTeamDefault} retryCatalog={props.retryTeamCatalog} />
+              toggleModel={props.toggleTeamModel} setDefault={props.setTeamDefault}
+              toggleEffort={props.toggleTeamEffort} toggleBackend={props.toggleTeamBackend} togglePreset={props.toggleTeamPreset}
+              retryCatalog={props.retryTeamCatalog} />
+          </section>
+        )
+        : null}
+      {teamProfiles.available
+        ? (
+          <section className={css.section} aria-labelledby={`${headingId}-team-profiles`}>
+            <h3 className={css.heading} id={`${headingId}-team-profiles`}>{t('teamProfilesTitle')}</h3>
+            <TeamProfilesFields t={t} state={{ ...teamProfiles, saving: state.saving }}
+              addProfile={props.addTeamProfile} removeProfile={props.removeTeamProfile}
+              editProfile={props.editTeamProfile} toggleProfileEffort={props.toggleTeamProfileEffort}
+              retryDirectory={props.retryTeamProfilesDirectory} />
           </section>
         )
         : null}

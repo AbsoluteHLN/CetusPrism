@@ -1061,16 +1061,19 @@ describe('compat switches', () => {
     expect(served?.modelErrors.size).toBe(0)
     expect(served?.piProvider).toBeDefined()
 
-    // The Responses protocols still send the role wherever nothing says
-    // otherwise, and a private gateway rejects it with a 400 — so the same
-    // shape refuses the route there, naming the one-line repairs.
-    expect(() => resolveProfiles({
+    // Responses gateways pin `system` when nothing declares otherwise — the same
+    // safe floor Completions reaches through endpoint detection.
+    const responses = resolveProfiles({
       'acme-gateway': {
         api: 'openai-responses',
         baseURL: 'https://acme.test/v1',
         models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
       },
-    })).toThrow(/model "acme-think" is a reasoning model.*Set `compat\.supportsDeveloperRole: false`/s)
+    }).get('acme-gateway')
+    expect(responses?.modelErrors.size).toBe(0)
+    const responsesModel = responses?.piProvider?.getModels().find(model => model.id === 'acme-think')
+    expect((responsesModel?.compat as { supportsDeveloperRole?: boolean } | undefined)?.supportsDeveloperRole)
+      .toBe(false)
 
     // The switch answers the question, so the route carries the model.
     const answered = resolveProfiles({
@@ -1100,17 +1103,18 @@ describe('compat switches', () => {
     expect(known?.warnings).toEqual([])
   })
 
-  it('refuses the developer role on a Responses route too', () => {
-    // The Responses protocols detect nothing from the endpoint, so the role
-    // travels to a private gateway whatever its URL says: the same refusal a
-    // whitelisted OpenRouter route earns must reach this protocol as well.
-    expect(() => resolveProfiles({
+  it('serves a Responses route on a private gateway with the system role pinned', () => {
+    const pinned = resolveProfiles({
       'acme-gateway': {
         api: 'openai-responses',
         baseURL: 'https://acme.test/v1',
         models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
       },
-    })).toThrow(/model "acme-think" is a reasoning model.*set it to `true` to declare the endpoint accepts the role/s)
+    }).get('acme-gateway')
+    expect(pinned?.modelErrors.size).toBe(0)
+    const pinnedModel = pinned?.piProvider?.getModels().find(model => model.id === 'acme-think')
+    expect((pinnedModel?.compat as { supportsDeveloperRole?: boolean } | undefined)?.supportsDeveloperRole)
+      .toBe(false)
 
     // The switch answers the question on this protocol too, so the route serves.
     const answered = resolveProfiles({
@@ -1169,10 +1173,7 @@ describe('compat switches', () => {
     expect(spelled?.modelErrors.size).toBe(0)
   })
 
-  it('names every refused model in its own diagnostic', () => {
-    // Each refused model carries its own diagnostic: the route still serves
-    // the models that remain, so one model's repair must not read as the
-    // whole route's.
+  it('serves every reasoning model on a private Responses gateway once the role is pinned', () => {
     const deferred = resolveProfiles({
       'acme-gateway': {
         api: 'openai-responses',
@@ -1185,16 +1186,11 @@ describe('compat switches', () => {
       },
     }, 'deferred').get('acme-gateway')
 
-    expect(deferred?.modelErrors.size).toBe(2)
-    expect(deferred?.modelErrors.get('acme-think')).toContain('"acme-think"')
-    expect(deferred?.modelErrors.get('acme-think-2')).toContain('"acme-think-2"')
-    // A model that does not reason never sends the role, so it is not named.
-    expect(deferred?.modelErrors.has('acme-plain')).toBe(false)
-    // The route itself is still up, serving the model that resolved.
-    expect(deferred?.piProvider).toBeDefined()
+    expect(deferred?.modelErrors.size).toBe(0)
+    expect(deferred?.piProvider?.getModels().map(model => model.id).sort())
+      .toEqual(['acme-plain', 'acme-think', 'acme-think-2'])
 
-    // Under strict validation the first refusal stops the load.
-    expect(() => resolveProfiles({
+    const strict = resolveProfiles({
       'acme-gateway': {
         api: 'openai-responses',
         baseURL: 'https://acme.test/v1',
@@ -1204,7 +1200,8 @@ describe('compat switches', () => {
           { id: 'acme-plain' },
         ],
       },
-    })).toThrow(/model "acme-think" is a reasoning model/)
+    }).get('acme-gateway')
+    expect(strict?.modelErrors.size).toBe(0)
   })
 
   it('refuses a valueless compat key rather than writing null over the catalog', () => {
@@ -1419,22 +1416,14 @@ describe('configurable-provider directory', () => {
     })
   })
 
-  it('carries a configuration refusal onto the directory entry that names the route', async () => {
-    // The reported 400 in its configuration-time form: a reasoning model on a
-    // Responses gateway, with nothing saying which role to use. The refusal
-    // takes the route out of service, and the directory is what a
-    // configuration surface reads, so it has to travel there — otherwise the
-    // operator only learns of it from a request that failed.
+  it('serves a Responses gateway from the configuration directory without a role error', async () => {
     const ctx = await harness(gateway('https://acme.test/v1', {
       api: 'openai-responses',
       models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
     }))
 
     const entry = ctx.llm.listConfigurableProviders().find(row => row.provider === 'acme-gateway')
-    // The one modelError is promoted to the route error, so nothing remains
-    // beside it.
-    expect(entry?.error).toContain('acme-think')
-    expect(entry?.error).toContain('compat.supportsDeveloperRole')
+    expect(entry?.error).toBeUndefined()
     expect(entry?.warnings).toBeUndefined()
     expect(entry?.modelErrors).toBeUndefined()
   })
@@ -1466,12 +1455,10 @@ describe('configurable-provider directory', () => {
     }))
 
     const entry = ctx.llm.listConfigurableProviders().find(row => row.provider === 'acme-gateway')
-    // The first refusal in model order is promoted to the route-level error.
-    expect(entry?.error).toContain('acme-think')
-    // The rest travel beside it, and the two never repeat a line.
-    expect(entry?.modelErrors).toHaveLength(2)
-    expect(entry?.modelErrors?.[0]).toContain('acme-broken-1')
-    expect(entry?.modelErrors?.[1]).toContain('acme-broken-2')
+    // The first failed model in order is promoted to the route-level error.
+    expect(entry?.error).toContain('acme-broken-1')
+    expect(entry?.modelErrors).toHaveLength(1)
+    expect(entry?.modelErrors?.[0]).toContain('acme-broken-2')
     // The servable model keeps the route listed.
     expect(ctx.llm.listProviders().map(provider => provider.id)).toContain('acme-gateway')
   })
@@ -1677,12 +1664,8 @@ describe('the developer-role refusal against the endpoint pi-ai reads', () => {
     expect(refusalFor('https://API.OPENAI.COM/v1')).toBeUndefined()
   })
 
-  it('refuses a Responses route on a gateway pi-ai does not read as OpenAI', () => {
-    // The Responses protocol is one pi-ai positively sends the `developer`
-    // role on, so a reasoning model on a private gateway behind it is refused
-    // up front, with the switch that answers the refusal named in the text.
-    expect(refusalFor('https://acme.test/v1', 'openai-responses')).toContain('model "acme-think"')
-    expect(refusalFor('https://acme.test/v1', 'openai-responses')).toContain('compat.supportsDeveloperRole: false')
+  it('serves a Responses route on a gateway pi-ai does not read as OpenAI', () => {
+    expect(refusalFor('https://acme.test/v1', 'openai-responses')).toBeUndefined()
   })
 
   it('serves a Responses route on an OpenAI endpoint', () => {

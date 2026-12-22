@@ -13,6 +13,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { AgentDriverFactory, AgentOptions } from '@deepseek-ai/dsh-agent'
 import type { Session, SessionId } from '@deepseek-ai/dsh-session'
 import { BaseExternalAgentDriver, type BaseExternalAgentDriverOptions } from './external-agent-driver.ts'
+import type { CodexRuntimeAdapterOptions } from './external-runtime-codex.ts'
+import { CodexRuntimeAdapter } from './external-runtime-codex.ts'
 import type { ExternalRuntimeAdapter } from './external-runtime.ts'
 
 /** Construction options for {@link CodexLoopAgent}. */
@@ -38,9 +40,15 @@ export class CodexLoopAgent extends BaseExternalAgentDriver<ExternalRuntimeAdapt
  * @returns driver factory function for `agentLoop.createAgent`.
  */
 export function createCodexLoopDriver(
-  adapter: ExternalRuntimeAdapter,
+  adapterOptions: CodexRuntimeAdapterOptions = {},
   options?: Omit<CodexLoopAgentOptions, 'adapter'>,
 ): AgentDriverFactory {
   return (loopCtx, id, agentOptions, session) =>
-    new CodexLoopAgent(loopCtx, id, agentOptions, session, { adapter, ...options })
+    new CodexLoopAgent(loopCtx, id, agentOptions, session, {
+      adapter: new CodexRuntimeAdapter({
+        ...adapterOptions,
+        ...(session.header.cwd === undefined ? {} : { cwd: session.header.cwd }),
+      }),
+      ...options,
+    })
 }

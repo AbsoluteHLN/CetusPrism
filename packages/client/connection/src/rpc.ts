@@ -107,6 +107,8 @@ export type ConnectionRequestRejection = 401 | 403 | undefined
 export interface ConnectionIndexRequest extends ConnectionTrustRequest {
   readonly method?: string | undefined
   readonly url?: string | undefined
+  /** Whether the underlying transport encrypted this request. */
+  readonly secure?: boolean | undefined
 }
 
 /** Root/index response operations owned by the browser-token exchange. */

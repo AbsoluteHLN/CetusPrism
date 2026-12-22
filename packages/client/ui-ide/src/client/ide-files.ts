@@ -238,7 +238,13 @@ export function createFilesPort(remote: IdeFilesRemote): IdeFilesPort {
         if (!result.ok) throw new Error(result.error.message)
         version ??= result.value.version
         pages.push(result.value.text)
-        if (result.value.eof) return { content: pages.join('\n'), truncated: false, version }
+        if (result.value.eof) {
+          return {
+            content: pages.join('\n') + (result.value.trailingNewline === true ? '\n' : ''),
+            truncated: false,
+            version,
+          }
+        }
         if (result.value.lines === 0) break
         offset += result.value.lines
       }

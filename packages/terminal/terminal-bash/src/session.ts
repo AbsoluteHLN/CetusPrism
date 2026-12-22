@@ -226,7 +226,7 @@ class LocalSendOperation implements TerminalSendOperation {
   }
 
   cancel(): boolean {
-    if (this.finished) return false
+    if (this.finished || this.cancellationRequested) return false
     this.cancellationRequested = true
     this.onCancel()
     return true
@@ -758,7 +758,16 @@ export class LocalPtySession implements TerminalBackendSession {
       if (activeWrite !== undefined && !await activeWrite) return
       await this.terminal.signalForeground('SIGINT')
     } catch (error: unknown) {
-      if (this.active === operation && !this.closing) this.onTransportFailure(error)
+      const transientForeground = error instanceof Error
+        && error.message.includes('cannot resolve foreground process group')
+      if (this.active === operation && !this.closing && !transientForeground) {
+        this.onTransportFailure(error)
+        return
+      }
+      if (this.active === operation && !this.closing && transientForeground) {
+        this.pollingReady = operation
+        this.schedulePoll(operation, 0)
+      }
       return
     } finally {
       if (this.interrupting === operation) this.interrupting = undefined

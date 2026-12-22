@@ -81,10 +81,15 @@ class WindowsJobOwner implements BoundProcessOwner {
     void this.exited.catch(() => {})
   }
 
-  signal(_signal: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void {
+  signal(signal: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void {
     if (!this.cancellationReasonSet) {
       this.cancellationReason = cancellationReason
       this.cancellationReasonSet = true
+    }
+    if (signal === 'SIGKILL') {
+      this.terminationSent = true
+      this.terminateForHostExit()
+      return
     }
     if (this.terminationSent || !this.runner.connected) return
     this.terminationSent = true

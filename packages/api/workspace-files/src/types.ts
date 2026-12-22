@@ -59,6 +59,8 @@ export interface WorkspaceFileText extends WorkspaceFileStat {
   readonly lines: number
   /** Whether the page includes the file's last line. */
   readonly eof: boolean
+  /** On an EOF page, whether the file's final byte is a newline; absent otherwise. */
+  readonly trailingNewline?: boolean
 }
 
 /**

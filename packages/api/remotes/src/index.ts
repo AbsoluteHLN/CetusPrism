@@ -110,6 +110,7 @@ class RemoteEventQueue {
       while (true) {
         if (this.done || signal.aborted) return
         while (this.buffer.size > 0) yield this.buffer.popFront() as TypertRemoteEventDispatch
+        if (this.done || signal.aborted) return
         await new Promise<void>((resolve) => { this.waiter = resolve })
         this.waiter = undefined
       }

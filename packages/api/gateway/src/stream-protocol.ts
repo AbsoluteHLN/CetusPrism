@@ -179,10 +179,33 @@ export function projectRemoteEventRequest(
  */
 export function projectRemoteEventRejection(reason: unknown): RemoteEventRejection {
   const record = typeof reason === 'object' && reason !== null ? reason : undefined
-  const name = stringProperty(record, 'name') ?? 'Error'
-  const message = stringProperty(record, 'message') ?? String(reason)
-  const code = stringProperty(record, 'code')
-  const details = record === undefined ? undefined : Reflect.get(record, 'details') as unknown
+  const safeString = (property: string): string | undefined => {
+    if (record === undefined) return undefined
+    try {
+      return stringProperty(record, property)
+    } catch {
+      return undefined
+    }
+  }
+  const parsedName = safeString('name')
+  const name = parsedName === undefined || parsedName.length === 0 ? 'Error' : parsedName
+  let message = safeString('message')
+  if (message === undefined) {
+    try {
+      message = String(reason)
+    } catch {
+      message = 'Error'
+    }
+  }
+  const code = safeString('code')
+  let details: unknown
+  if (record !== undefined) {
+    try {
+      details = Reflect.get(record, 'details')
+    } catch {
+      details = undefined
+    }
+  }
   return {
     name,
     message,

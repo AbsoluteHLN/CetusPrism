@@ -983,30 +983,34 @@ function decodeCursor(
   fingerprint: string,
   generation: string,
 ): number {
-  let decoded: Partial<CursorPayload>
+  let decoded: unknown
   try {
-    decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Partial<CursorPayload>
+    decoded = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
   } catch (error: unknown) {
     throw invalidCursor(error)
   }
+  if (decoded === null || typeof decoded !== 'object' || Array.isArray(decoded)) {
+    throw invalidCursor(new Error('cursor is not an object'))
+  }
+  const cursorPayload = decoded as Partial<CursorPayload>
   if (
-    decoded.version !== 1
-    || decoded.instance !== instance
-    || decoded.scope !== scope
-    || decoded.fingerprint !== fingerprint
-    || !Number.isSafeInteger(decoded.offset)
-    || decoded.offset === undefined
-    || decoded.offset < 0
+    cursorPayload.version !== 1
+    || cursorPayload.instance !== instance
+    || cursorPayload.scope !== scope
+    || cursorPayload.fingerprint !== fingerprint
+    || !Number.isSafeInteger(cursorPayload.offset)
+    || cursorPayload.offset === undefined
+    || cursorPayload.offset < 0
   ) {
     throw invalidCursor(new Error('cursor does not belong to this normalized request'))
   }
-  if (decoded.generation !== generation) {
+  if (cursorPayload.generation !== generation) {
     throw new SessionQueryError(
       'session-search cursor is stale because its relevant corpus changed',
       'SESSION_QUERY_STALE_CURSOR',
     )
   }
-  return decoded.offset
+  return cursorPayload.offset
 }
 
 function invalidCursor(cause: unknown): SessionQueryError {

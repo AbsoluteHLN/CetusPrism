@@ -6,6 +6,7 @@ import { extname, isAbsolute } from 'node:path'
 import { inspect } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import type { SubprocessSpawnSpec } from '@deepseek-ai/dsh-subprocess'
+import { buildCommandLine, quoteArg } from '@deepseek-ai/dsh-win32-process'
 import { childEnv } from './spawn.ts'
 import { controlEnvironment } from './control-spawn.ts'
 import { SUBPROCESS_CONTROL_FD } from '@deepseek-ai/dsh-subprocess/control'
@@ -148,10 +149,11 @@ export function runnerStdio(
 
 function windowsEnvironmentValue(
   env: Readonly<Record<string, string | undefined>>,
-  name: 'PATH' | 'NODEFAULTCURRENTDIRECTORYINEXEPATH',
+  name: string,
 ): string | undefined {
+  const target = name.toUpperCase()
   for (const key of Object.keys(env).sort()) {
-    if (key.toUpperCase() === name) return env[key]
+    if (key.toUpperCase() === target) return env[key]
   }
   return undefined
 }
@@ -177,13 +179,18 @@ function windowsPathDirectories(path: string): string[] {
       start += 1
       continue
     }
-    const quote = path.charAt(start)
-    const quoted = quote === '"' || quote === "'"
-    const quoteEnd = quoted
-      ? path.indexOf(quote, start + 1)
-      : -1
-    const separator = path.indexOf(';', quoted ? quoteEnd < 0 ? path.length : quoteEnd : start)
-    const end = separator < 0 ? path.length : separator
+    let end = start
+    let quote: string | undefined
+    for (; end < path.length; end++) {
+      const character = path.charAt(end)
+      if (quote !== undefined) {
+        if (character === quote) quote = undefined
+      } else if (character === '"' || character === "'") {
+        quote = character
+      } else if (character === ';') {
+        break
+      }
+    }
     let directory = path.slice(start, end)
     if (directory.startsWith('"') || directory.startsWith("'")) directory = directory.slice(1)
     if (directory.endsWith('"') || directory.endsWith("'")) directory = directory.slice(0, -1)
@@ -228,15 +235,99 @@ function windowsSearchPathJoin(directory: string, name: string, cwd: string): st
   return append(append(prefix, adjustedDirectory), name)
 }
 
-function windowsExecutableNames(command: string, name: string): string[] {
+function windowsPathext(env: Readonly<Record<string, string>>, currentEnv: Readonly<Record<string, string | undefined>>): string[] {
+  const raw = windowsEnvironmentValue(env, 'PATHEXT')
+    ?? windowsEnvironmentValue(currentEnv, 'PATHEXT')
+    ?? '.COM;.EXE;.BAT;.CMD'
+  return raw.split(';').map(entry => entry.trim()).filter(entry => entry.length > 0)
+}
+
+function windowsExecutableNames(command: string, name: string, pathext: readonly string[]): string[] {
   const dot = name.indexOf('.')
   const hasExtension = dot >= 0 && dot < name.length - 1
   const separator = name.endsWith('.') ? '' : '.'
-  return [
-    ...hasExtension ? [command] : [],
-    `${command}${separator}com`,
-    `${command}${separator}exe`,
-  ]
+  const candidates = [...hasExtension ? [command] : []]
+  for (const extension of hasExtension ? [] : pathext) {
+    const suffix = extension.startsWith('.') ? extension.slice(1) : extension
+    if (suffix.length === 0) continue
+    candidates.push(`${command}${separator}${suffix}`)
+  }
+  return candidates
+}
+
+function windowsComSpec(env: Readonly<Record<string, string>>, currentEnv: Readonly<Record<string, string | undefined>>): string {
+  return windowsEnvironmentValue(env, 'ComSpec')
+    ?? windowsEnvironmentValue(currentEnv, 'ComSpec')
+    ?? 'cmd.exe'
+}
+
+function quoteWindowsCmdToken(token: string): string {
+  const quoted = quoteArg(token)
+  const wrapped = quoted.startsWith('"') ? quoted : `"${quoted}"`
+  let escaped = ''
+  for (let index = 1; index < wrapped.length - 1; index++) {
+    const character = wrapped[index]!
+    escaped += /[\^&|<>()%\r\n]/u.test(character) ? `^${character}` : character
+  }
+  return `"${escaped}"`
+}
+
+function windowsCmdInvocation(command: string, args: readonly string[]): string {
+  return `"${[command, ...args].map(quoteWindowsCmdToken).join(' ')}"`
+}
+
+function windowsCmdLaunchLine(comspec: string, invocation: string): string {
+  return buildCommandLine(comspec, ['/d', '/s', '/c', invocation])
+}
+
+function isWindowsBatchExtension(applicationName: string): boolean {
+  const lower = applicationName.toLowerCase()
+  return lower.endsWith('.bat') || lower.endsWith('.cmd')
+}
+
+/** Launch tuple after resolving a batch/cmd executable through `cmd.exe`. */
+export interface WindowsJobLaunchTarget {
+  applicationName: string
+  command: string
+  args: readonly string[]
+  readonly commandLine?: string
+}
+
+/**
+ * Map a resolved batch/cmd executable to a `cmd.exe /d /s /c` launch.
+ * @param command - original target argv[0].
+ * @param args - remaining argv entries.
+ * @param applicationName - resolved executable path from PATHEXT search.
+ * @param cwd - target working directory.
+ * @param env - target environment.
+ * @param currentEnv - runner host environment.
+ * @param exists - injectable candidate probe.
+ * @returns the Job launch target suitable for `spawnCurrentTokenJobProcess`.
+ */
+export function prepareWindowsJobLaunch(
+  command: string,
+  args: readonly string[],
+  applicationName: string,
+  cwd: string,
+  env: Readonly<Record<string, string>>,
+  currentEnv: Readonly<Record<string, string | undefined>> = process.env,
+  exists: (candidate: string) => boolean = executableCandidateExists,
+): WindowsJobLaunchTarget {
+  if (!isWindowsBatchExtension(applicationName)) {
+    return { applicationName, command, args }
+  }
+  const comspec = resolveWindowsExecutable(windowsComSpec(env, currentEnv), cwd, env, exists, currentEnv)
+    ?? windowsComSpec(env, currentEnv)
+  if ([command, ...args].some(token => /[\r\n]/u.test(token))) {
+    throw new TypeError('Windows batch command arguments may not contain newlines')
+  }
+  const invocation = windowsCmdInvocation(command, args)
+  return {
+    applicationName: comspec,
+    command: comspec,
+    args: ['/d', '/s', '/c', invocation],
+    commandLine: windowsCmdLaunchLine(comspec, invocation),
+  }
 }
 
 /**
@@ -271,9 +362,10 @@ export function resolveWindowsExecutable(
     roots.push(...windowsPathDirectories(path))
   }
 
+  const pathext = windowsPathext(env, currentEnv)
   for (const root of roots) {
     const base = windowsSearchPathJoin(root, name, cwd)
-    for (const candidate of windowsExecutableNames(base, name)) {
+    for (const candidate of windowsExecutableNames(base, name, pathext)) {
       if (exists(candidate)) return candidate
     }
   }

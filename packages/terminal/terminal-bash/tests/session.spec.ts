@@ -845,6 +845,28 @@ describe('LocalPtySession readiness and output', () => {
     expect(inspector.groups).not.toContainEqual([789, 'SIGINT'])
   })
 
+  it('resumes readiness polling when cancellation hits a transient foreground resolution failure', async () => {
+    vi.useFakeTimers()
+    const terminal = new FakeTerminal()
+    const inspector = new FakeInspector()
+    const session = makeSession(terminal, inspector, config())
+    await initialize(session, terminal)
+
+    terminal.signalForeground = async () => {
+      throw new Error('cannot resolve foreground process group for terminal 42')
+    }
+
+    const operation = session.startSend({ text: 'running', submit: true })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(operation.cancel()).toBe(true)
+
+    terminal.emitData('\x1b]133;D;130\x07dsh> ')
+    await vi.advanceTimersByTimeAsync(10)
+    await expect(operation.done).resolves.toMatchObject({ waitReason: 'stdin_read' })
+    expect(inspector.groups).toEqual([])
+  })
+
   it('does not let an in-flight readiness inspection release a canceled send before signalling settles', async () => {
     vi.useFakeTimers()
     const terminal = new FakeTerminal()

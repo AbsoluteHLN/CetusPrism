@@ -68,12 +68,23 @@ describe('the IDE code surface', () => {
     expect(document.querySelector('.cm-line')?.textContent).toBe('a')
   })
 
-  it('hands each edit to the owner without recreating the editor', () => {
-    const { onChange } = surface('a')
+  it('hands each user edit to the owner without recreating the editor', () => {
+    const { onChange } = surface('ab')
     const view = editor()
-    view.dispatch({ changes: { from: 1, insert: 'b' } })
+    view.dispatch({ changes: { from: 1, to: 2 }, userEvent: 'delete.backward' })
+    expect(onChange).toHaveBeenCalledWith('a')
+    onChange.mockClear()
+    view.dispatch({ changes: { from: 1, insert: 'b' }, userEvent: 'input.insert' })
     expect(onChange).toHaveBeenCalledWith('ab')
     expect(editor()).toBe(view)
+  })
+
+  it('does not report programmatic document replacements to onChange', () => {
+    const { onChange, rerender } = surface('old')
+    onChange.mockClear()
+    rerender({ content: 'new' })
+    expect(editor().state.doc.toString()).toBe('new')
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('reports the actual selection head in one-based coordinates', () => {

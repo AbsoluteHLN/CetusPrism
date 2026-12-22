@@ -9,7 +9,7 @@
  */
 
 import { constants } from 'node:fs'
-import { access, stat } from 'node:fs/promises'
+import { access, lstat, stat } from 'node:fs/promises'
 import { userInfo } from 'node:os'
 import { delimiter, extname, isAbsolute, resolve } from 'node:path'
 import type { Duplex } from 'node:stream'
@@ -152,11 +152,16 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
       )
     }
     const candidates = absolute ? [command] : this.executableCandidates(command, environment)
+    const inspect = process.platform === 'win32'
+      ? async (candidate: string) => {
+        const info = await lstat(candidate)
+        return info.isFile() || info.isSymbolicLink()
+      }
+      : async (candidate: string) => (await stat(candidate)).isFile()
     for (const candidate of candidates) {
       signal?.throwIfAborted()
       try {
-        const info = await stat(candidate)
-        if (!info.isFile()) continue
+        if (!await inspect(candidate)) continue
         await access(candidate, constants.X_OK)
         signal?.throwIfAborted()
         return candidate
@@ -175,8 +180,13 @@ export class LocalSubprocessRuntime extends SubprocessRuntime {
     const extensions = process.platform === 'win32' && extname(command) === ''
       ? (environmentValue(env, 'PATHEXT') ?? '.COM;.EXE;.BAT;.CMD').split(';')
       : ['']
+    const normalizeDirectory = (directory: string): string => {
+      const trimmed = directory.trim()
+      if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) return trimmed.slice(1, -1)
+      return trimmed
+    }
     return path.split(delimiter).flatMap(directory =>
-      extensions.map(extension => resolve(process.cwd(), directory, command + extension)))
+      extensions.map(extension => resolve(process.cwd(), normalizeDirectory(directory), command + extension)))
   }
 
   spawn(spec: SubprocessSpawnSpec): SubprocessHandle {

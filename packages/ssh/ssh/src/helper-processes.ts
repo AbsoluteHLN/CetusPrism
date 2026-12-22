@@ -177,13 +177,13 @@ export class RemoteProcesses {
     const request = record.request
     const cwd = this.ctx.fs.processPath(await this.ctx.fs.resolve(request.cwd, { signal: record.controller.signal }))
     record.controller.signal.throwIfAborted()
-    const env = request.env === undefined ? {} : Object.fromEntries(
-      Object.entries(request.env).map(([key, value]) => [key, value ?? undefined]),
+    const env: Record<string, string> = request.env === undefined ? {} : Object.fromEntries(
+      Object.entries(request.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
     )
     if (request.terminal !== undefined) {
       const terminal = await this.ctx.subprocess.spawnTerminal({
         argv: request.argv, cwd,
-        env: Object.fromEntries(Object.entries(env).filter((entry): entry is [string, string] => entry[1] !== undefined)),
+        env,
         graceMs: request.graceMs, ...request.terminal,
         signal: record.controller.signal,
       })
@@ -307,7 +307,10 @@ export class RemoteProcesses {
     const record = this.record(id)
     await record.start
     if (record.ordinary !== undefined) return record.ordinary.waitForExit(signal)
-    if (record.terminal !== undefined) { await record.terminal.terminate(); return true }
+    if (record.terminal !== undefined) {
+      await record.terminal.done
+      return true
+    }
     throw new Error('SSH process was not started')
   }
 

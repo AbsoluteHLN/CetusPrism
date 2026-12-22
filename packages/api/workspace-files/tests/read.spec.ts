@@ -44,6 +44,7 @@ describe('workspaceFiles.read — the happy path', () => {
     expect(result.offset).toBe(1)
     expect(result.lines).toBe(2)
     expect(result.eof).toBe(true)
+    expect(result.trailingNewline).toBe(true)
     expect(result.bytes).toBe(12)
     expect(result.version.length).toBeGreaterThan(0)
     expect(result.absolutePath.endsWith('notes.txt')).toBe(true)
@@ -54,6 +55,14 @@ describe('workspaceFiles.read — the happy path', () => {
     await writeFile(join(workspace, 'src', 'deep', 'a.ts'), 'export {}\n', 'utf8')
     const result = await endpoint().read(harness.scope, 'src/deep/a.ts', {}, signal())
     expect(result.text).toBe('export {}')
+  })
+
+  it('does not append a trailing newline when the file has none', async () => {
+    await writeFile(join(workspace, 'noeol.txt'), 'hello\nworld', 'utf8')
+    const result = await endpoint().read(harness.scope, 'noeol.txt', {}, signal())
+    expect(result.text).toBe('hello\nworld')
+    expect(result.eof).toBe(true)
+    expect(result.trailingNewline).toBe(false)
   })
 
   it('returns an empty page for an empty file', async () => {

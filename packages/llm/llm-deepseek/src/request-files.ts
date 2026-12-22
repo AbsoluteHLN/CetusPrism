@@ -50,15 +50,6 @@ function detailNamesFileId(detail: string, fileId: DeepSeekFileId): boolean {
   return false
 }
 
-function staleMappings(
-  files: readonly UsedRequestFile[],
-  detail: string,
-): UsedRequestFile[] {
-  const unique = [...new Map(files.map(file => [`${file.version.variantId}\0${file.fileId}`, file])).values()]
-  const exact = unique.filter(file => detailNamesFileId(detail, file.fileId))
-  return exact.length > 0 ? exact : unique
-}
-
 function normalizedImageFacts(
   file: { version: RequestImageAttachment; location: ImageWireLocation },
 ): string {
@@ -135,7 +126,7 @@ export class RequestFiles {
   async retry(detail: string): Promise<boolean> {
     if (this.used.length === 0 || !providerRejectedFileId(detail)) return false
     await this.files.invalidate(
-      staleMappings(this.used, detail).map(file => ({ variantId: file.version.variantId, fileId: file.fileId })),
+      this.used.map(file => ({ variantId: file.version.variantId, fileId: file.fileId })),
       this.connection,
     )
     if (this.retried) return false

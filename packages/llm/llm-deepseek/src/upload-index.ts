@@ -194,6 +194,16 @@ export class DeepSeekUploadIndex {
    * @param scope - endpoint/API-key namespace.
    * @param generations - exact remote generations being invalidated; pairs absent from the index are ignored.
    */
+  async removeFileIds(scope: DeepSeekFileScopeType, fileIds: readonly DeepSeekFileIdType[]): Promise<void> {
+    const gone = new Set(fileIds)
+    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 })
+    await withFileLock(this.path, async () => {
+      const index = await this.load()
+      const records = index.records.filter(record => !(record.scope === scope && gone.has(record.fileId)))
+      if (records.length !== index.records.length) await this.save({ formatVersion: 3, records })
+    })
+  }
+
   async remove(
     scope: DeepSeekFileScopeType,
     generations: readonly Pick<DeepSeekUploadRecord, 'variantId' | 'fileId'>[],

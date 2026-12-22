@@ -72,6 +72,8 @@ function encodeWindowsEnvironment(env: Readonly<Record<string, string>>): Buffer
 interface ProcessSpawnOptions {
   /** Executable argv entry passed through CreateProcess. */
   command: string
+  /** Complete command line when a caller already encoded its shell invocation. */
+  commandLine?: string
   /** Arguments excluding the executable. */
   args: readonly string[]
   /** Existing child working directory. */
@@ -239,7 +241,7 @@ export function spawnPipedProcess(
     const created = createRestrictedProcess(
       api,
       options,
-      buildCommandLine(options.command, options.args),
+      options.commandLine ?? buildCommandLine(options.command, options.args),
       0,
       startupInfo,
       processInfo,

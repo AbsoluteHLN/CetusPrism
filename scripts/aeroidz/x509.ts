@@ -111,7 +111,7 @@ function basicConstraints(isCa: boolean): Uint8Array {
 
 /** KeyUsage bit string: digitalSignature(0); CA adds keyCertSign(5)+cRLSign(6). */
 function keyUsage(isCa: boolean): Uint8Array {
-  const byte = isCa ? 0x8c : 0x80
+  const byte = isCa ? 0x86 : 0x80
   return extension(OID.keyUsage, bitString(new Uint8Array([byte])))
 }
 
@@ -182,10 +182,17 @@ function toPem(label: string, der: Uint8Array): string {
   return `-----BEGIN ${label}-----\n${base64}\n-----END ${label}-----\n`
 }
 
+function normalizeDerInteger(bytes: Uint8Array): Uint8Array {
+  let start = 0
+  while (start < bytes.length - 1 && bytes[start] === 0 && (bytes[start + 1]! & 0x80) === 0) start += 1
+  return bytes.slice(start)
+}
+
 function freshSerial(): { bytes: Uint8Array; hex: string } {
   const bytes = randomBytes(16)
   bytes[0] = bytes[0]! & 0x7f
-  return { bytes, hex: Buffer.from(bytes).toString('hex').toUpperCase() }
+  const normalized = normalizeDerInteger(bytes)
+  return { bytes: normalized, hex: Buffer.from(normalized).toString('hex').toUpperCase() }
 }
 
 function generateEcKey(): { key: KeyObject; keyPem: string } {
@@ -232,6 +239,7 @@ export function issueCertificate(
 ): IssuedCertificate {
   const now = options.now ?? new Date()
   const days = options.days ?? 7
+  if (!Number.isInteger(days) || days <= 0) throw new Error('days must be a positive integer')
   const { key, keyPem } = generateEcKey()
   const serial = options.serial === undefined
     ? freshSerial()

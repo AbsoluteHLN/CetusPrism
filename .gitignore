@@ -19,6 +19,9 @@ lib/
 *.tsbuildinfo
 pnpm-debug.log
 .pnpm-store/
+# Accidental store when a Windows backslash storeDir was read as a relative path.
+E:\dependency-cache/
+E:/dependency-cache/
 .cache/
 dev-docs/evidence/
 # kalcirite layout keys: the single scratch root, the cargo build cache of the

@@ -14,17 +14,11 @@ packages:
   # closure is what the exe bundles and what the Python runtime distributes.
   - python/sdk-runtime
 
-# All dependency content lives in the machine's dependency cache; the project's
-# node_modules hard-links into it (same volume), so nothing is duplicated.
-# Pinning storeDir keeps any future pnpm invocation from silently creating a
-# second store at the drive default: pnpm 11 reads its settings from this file
-# and no longer from the user .npmrc. The Linux side build overrides the pin
-# explicitly through scripts/bootstrap-linux.sh --config.store-dir.
-storeDir: E:\dependency-cache\pnpm\store
-
-# scripts/bootstrap-linux.sh explicitly selects the shared dependency root,
-# store and virtual store. Machine paths belong to that invocation rather than
-# this portable workspace manifest.
+# pnpm store and virtual-store paths are machine-local. Do not pin Windows drive
+# letters here: backslash paths are treated as relative on Linux/macOS and create
+# junk directories inside the checkout. Windows: copy configs/npmrc.windows.example
+# to the gitignored root `.npmrc`. Linux offline packs: scripts/bootstrap-linux.sh.
+# CI: pass --config.store-dir and --config.virtual-store-dir on install.
 childConcurrency: 2
 workspaceConcurrency: 2
 
@@ -83,8 +77,6 @@ allowBuilds:
   # packages as absolute file:// URLs, whose key would otherwise not match the
   # relative entry above.
   '@deepseek-ai/dsh-subprocess-local': true
-  # The absolute form the deploy actually reports; keyed to this checkout.
-  '@deepseek-ai/dsh-subprocess-local@file:///E:/Projects/CetusPrism/packages/subprocess/subprocess-local': true
   # electron-builder pulls in the optional Squirrel.Windows helper, whose
   # install script only selects its bundled 7-Zip executable. Desktop ships
   # Windows through NSIS, so that mutation is not part of our build.

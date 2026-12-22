@@ -1,0 +1,5 @@
+# Machine-local pnpm layout for Windows builds (copy to the repository root as `.npmrc`).
+# `.npmrc` is gitignored. Use forward slashes so paths are not mistaken for relative
+# directories inside the checkout on Linux, macOS, or CI.
+store-dir=E:/dependency-cache/pnpm/store
+virtual-store-dir=E:/dependency-cache/pnpm/vstore

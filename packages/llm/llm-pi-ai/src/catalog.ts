@@ -1102,14 +1102,24 @@ export function resolveRouteModels(
     const reasoning = resolveModelReasoning(provider, entry, base)
     // Resolved before the risk is refused: a model whose compat cannot be
     // resolved never reaches the wire, so it is not one the route refuses.
-    const compat = resolveModelCompat(provider, entry, request.compat, base, api)
+    let compat = resolveModelCompat(provider, entry, request.compat, base, api)
     if (developerRoleRisk(provider, entry, baseUrl, reasoning.reasoning, api, request.compat, catalogEndpoint)) {
-      // Both repairs are one line: collapse the role to `system`, or declare
-      // — with `true` — that this endpoint accepts it.
-      invalid(provider, `model "${entry.id}" is a reasoning model on an endpoint pi-ai sends the \`developer\` role`
-        + ' to, which most OpenAI-compatible gateways reject with a 400. Set `compat.supportsDeveloperRole: false`'
-        + ' on this route or on the model entry so its system prompt travels as `system`, or set it to `true` to'
-        + ' declare the endpoint accepts the role')
+      const onOpenAiFamily = OPENAI_FAMILY_HOSTS.some(host => baseUrl.toLowerCase().includes(host))
+      if (api === 'openai-responses' && !onOpenAiFamily) {
+        // Responses protocols send `developer` wherever nothing says otherwise, and
+        // private gateways reject it. Chat Completions already keeps `system` on
+        // unrecognized hosts via pi-ai detection; pin the same safe floor here so a
+        // hand-declared reasoning model on a custom Responses gateway can load.
+        const inherited = 'compat' in compat ? compat.compat : undefined
+        compat = { compat: { ...inherited, supportsDeveloperRole: false } as ModelCompat }
+      } else {
+        // Both repairs are one line: collapse the role to `system`, or declare
+        // — with `true` — that this endpoint accepts it.
+        invalid(provider, `model "${entry.id}" is a reasoning model on an endpoint pi-ai sends the \`developer\` role`
+          + ' to, which most OpenAI-compatible gateways reject with a 400. Set `compat.supportsDeveloperRole: false`'
+          + ' on this route or on the model entry so its system prompt travels as `system`, or set it to `true` to'
+          + ' declare the endpoint accepts the role')
+      }
     }
     return {
       // The installed entry lays the floor, and the fields below override it.

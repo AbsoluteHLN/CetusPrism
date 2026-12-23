@@ -1116,6 +1116,17 @@ describe('compat switches', () => {
     expect((pinnedModel?.compat as { supportsDeveloperRole?: boolean } | undefined)?.supportsDeveloperRole)
       .toBe(false)
 
+    const stepthesis = resolveProfiles({
+      stepthesis: {
+        api: 'openai-responses',
+        baseURL: 'https://co.air-outer.com/v1',
+        models: [{ id: 'step-5', reasoningEfforts: { off: null, low: 'low', medium: 'medium', high: 'high' } }],
+      },
+    }).get('stepthesis')
+    expect(stepthesis?.modelErrors.size).toBe(0)
+    const step5 = stepthesis?.piProvider?.getModels().find(model => model.id === 'step-5')
+    expect((step5?.compat as { supportsDeveloperRole?: boolean } | undefined)?.supportsDeveloperRole).toBe(false)
+
     // The switch answers the question on this protocol too, so the route serves.
     const answered = resolveProfiles({
       'acme-gateway': {

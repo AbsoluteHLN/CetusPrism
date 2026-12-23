@@ -339,6 +339,17 @@ function compatGate(api: string): Readonly<Record<string, CompatDisposition>> | 
   return (COMPAT_GATES as Readonly<Record<string, Readonly<Record<string, CompatDisposition>>>>)[api]
 }
 
+/**
+ * OpenRouter serves some catalogs through OpenAI's surface; pi-ai keeps the
+ * `developer` role only for those model ids. Every other host that still risks
+ * the role gets `system` unless the deployment declares otherwise.
+ */
+function openRouterOpenAiStyleModel(provider: string, modelId: string, baseUrl: string, api: string): boolean {
+  if (api !== 'openai-completions') return false
+  if (provider !== 'openrouter' && !baseUrl.includes('openrouter.ai')) return false
+  return modelId.startsWith('anthropic/') || modelId.startsWith('openai/')
+}
+
 /** The field names one gate offers. */
 type OfferedIn<G> = { [K in keyof G]: G[K] extends 'offer' ? K : never }[keyof G]
 
@@ -1104,22 +1115,18 @@ export function resolveRouteModels(
     // resolved never reaches the wire, so it is not one the route refuses.
     let compat = resolveModelCompat(provider, entry, request.compat, base, api)
     if (developerRoleRisk(provider, entry, baseUrl, reasoning.reasoning, api, request.compat, catalogEndpoint)) {
-      const onOpenAiFamily = OPENAI_FAMILY_HOSTS.some(host => baseUrl.toLowerCase().includes(host))
-      if (api === 'openai-responses' && !onOpenAiFamily) {
-        // Responses protocols send `developer` wherever nothing says otherwise, and
-        // private gateways reject it. Chat Completions already keeps `system` on
-        // unrecognized hosts via pi-ai detection; pin the same safe floor here so a
-        // hand-declared reasoning model on a custom Responses gateway can load.
-        const inherited = 'compat' in compat ? compat.compat : undefined
-        compat = { compat: { ...inherited, supportsDeveloperRole: false } as ModelCompat }
-      } else {
-        // Both repairs are one line: collapse the role to `system`, or declare
-        // — with `true` — that this endpoint accepts it.
+      if (openRouterOpenAiStyleModel(provider, entry.id, baseUrl, api)) {
         invalid(provider, `model "${entry.id}" is a reasoning model on an endpoint pi-ai sends the \`developer\` role`
           + ' to, which most OpenAI-compatible gateways reject with a 400. Set `compat.supportsDeveloperRole: false`'
           + ' on this route or on the model entry so its system prompt travels as `system`, or set it to `true` to'
           + ' declare the endpoint accepts the role')
       }
+      // Responses protocols (all three pi-ai Responses apis) send `developer`
+      // wherever nothing says otherwise, and private gateways reject it. Chat
+      // Completions already keeps `system` on unrecognized hosts via pi-ai
+      // detection; pin the same safe floor for custom gateways.
+      const inherited = 'compat' in compat ? compat.compat : undefined
+      compat = { compat: { ...inherited, supportsDeveloperRole: false } as ModelCompat }
     }
     return {
       // The installed entry lays the floor, and the fields below override it.

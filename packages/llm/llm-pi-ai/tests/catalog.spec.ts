@@ -16,7 +16,11 @@ import { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-s
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript'
 import type { Api, Model, OpenAICompletionsCompat, Provider } from '@earendil-works/pi-ai'
 import { resolveProfiles } from '../src/config.ts'
-import { CASE_INSENSITIVE_NON_OPENAI_HOST, RECOGNIZED_NON_OPENAI_HOSTS } from '../src/catalog.ts'
+import {
+  CASE_INSENSITIVE_NON_OPENAI_HOST,
+  RECOGNIZED_NON_OPENAI_HOSTS,
+  catalogProviderIds,
+} from '../src/catalog.ts'
 import { createModels, createProvider, getSupportedThinkingLevels } from '../src/models.ts'
 import { buildProvider, supportedProtocols } from '../src/provider.ts'
 import { assemble } from './assemble.ts'
@@ -1100,52 +1104,66 @@ describe('compat switches', () => {
     expect(known?.warnings).toEqual([])
   })
 
-  it('refuses the developer role on a Responses route too', () => {
-    // The Responses protocols detect nothing from the endpoint, so the role
-    // travels to a private gateway whatever its URL says: the same refusal a
-    // whitelisted OpenRouter route earns must reach this protocol as well.
-    expect(() => resolveProfiles({
-      'acme-gateway': {
-        api: 'openai-responses',
-        baseURL: 'https://acme.test/v1',
-        models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
-      },
-    })).toThrow(/model "acme-think" is a reasoning model.*set it to `true` to declare the endpoint accepts the role/s)
 
-    // The switch answers the question on this protocol too, so the route serves.
-    const answered = resolveProfiles({
-      'acme-gateway': {
-        api: 'openai-responses',
-        baseURL: 'https://acme.test/v1',
-        compat: { supportsDeveloperRole: false },
-        models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
+  it.each([
+    { route: undefined, model: undefined, role: 'system' },
+    { route: true, model: undefined, role: 'developer' },
+    { route: true, model: false, role: 'system' },
+    { route: false, model: true, role: 'developer' },
+  ])('saves Responses efforts and sends $role for route=$route, model=$model', async ({ route, model, role }) => {
+    const item = { type: 'message', id: 'msg_1', role: 'assistant', content: [{ type: 'output_text', text: 'ok' }] }
+    const server = await mockServer([{ events: [
+      '{"type":"response.created","response":{"id":"resp_1"}}',
+      JSON.stringify({ type: 'response.output_item.done', output_index: 0, item }),
+      JSON.stringify({ type: 'response.completed', response: {
+        id: 'resp_1', status: 'completed', output: [item], usage: { input_tokens: 3, output_tokens: 1, total_tokens: 4 },
+      } }),
+    ] }])
+    const ctx = await bootWithSettings({})
+    const reasoningEfforts = { off: null, low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' }
+    await configurations.get(ctx)!.update({
+      providers: {
+        stepthesis: {
+          apiKeyEnv: KEY_ENV,
+          api: 'openai-responses',
+          baseURL: `${server.url}/v1/`,
+          ...route === undefined ? {} : { compat: { supportsDeveloperRole: route } },
+          models: [{
+            id: 'step-5', contextWindow: 1_000_000, reasoningEfforts,
+            ...model === undefined ? {} : { compat: { supportsDeveloperRole: model } },
+          }],
+        },
       },
-    }).get('acme-gateway')
-    expect(answered?.warnings).toEqual([])
-    expect(answered?.modelErrors.size).toBe(0)
+    })
+    const info = await ctx.llm.resolveModelInfo('stepthesis', 'step-5')
+    expect(info.reasoning?.efforts.map(effort => effort.id)).toEqual(Object.keys(reasoningEfforts))
+    const result = await assemble(ctx, {
+      provider: 'stepthesis', model: 'step-5', reasoningEffort: ReasoningEffortId('high'),
+      system: 'keep this instruction', messages: [],
+    })
+    expect(server.paths).toEqual(['/v1/responses'])
+    expect(server.requests).toMatchObject([{
+      model: 'step-5', reasoning: { effort: 'high' }, input: [{ role, content: 'keep this instruction' }],
+    }])
+    expect(result.finish).toEqual({ kind: 'stop' })
+  })
 
-    // A model that does not reason never sends the role, on this protocol too.
-    const plain = resolveProfiles({
-      'acme-gateway': {
-        api: 'openai-responses',
-        baseURL: 'https://acme.test/v1',
-        models: [{ id: 'acme-plain' }],
+  it.each([
+    ['https://API.OPENAI.COM/v1', false],
+    ['https://my-resource.openai.azure.com/v1', false],
+    ['https://api.openai.com.gateway.test/v1', true],
+    ['https://gateway.test/api.openai.com/v1', true],
+  ] as const)('uses the Responses hostname to identify a gateway: %s', (baseURL, isGateway) => {
+    const models = modelsOf({
+      custom: {
+        api: 'openai-responses', baseURL, compat: { supportsMaxOutputTokens: false },
+        models: [{ id: 'think', reasoningEfforts: { high: 'high' } }, { id: 'plain' }],
       },
-    }).get('acme-gateway')
-    expect(plain?.warnings).toEqual([])
-
-    // The same shape on Chat Completions serves too: the patch keeps the
-    // `system` role on every endpoint it does not positively read as OpenAI,
-    // and an unrecognized gateway is exactly that — so the route starts.
-    const completions = resolveProfiles({
-      'acme-gateway': {
-        api: 'openai-completions',
-        baseURL: 'https://acme.test/v1',
-        models: [{ id: 'acme-think', reasoningEfforts: { off: null, high: 'high' } }],
-      },
-    }).get('acme-gateway')
-    expect(completions?.modelErrors.size).toBe(0)
-    expect(completions?.piProvider).toBeDefined()
+    }, 'custom')
+    expect(models.get('think')?.compat).toEqual({
+      supportsMaxOutputTokens: false, ...isGateway ? { supportsDeveloperRole: false } : {},
+    })
+    expect(models.get('plain')?.compat).toEqual({ supportsMaxOutputTokens: false })
   })
 
   it('serves the route the installed catalog vouches for', () => {
@@ -1169,10 +1187,19 @@ describe('compat switches', () => {
     expect(spelled?.modelErrors.size).toBe(0)
   })
 
-  it('names every refused model in its own diagnostic', () => {
-    // Each refused model carries its own diagnostic: the route still serves
-    // the models that remain, so one model's repair must not read as the
-    // whole route's.
+
+  it('defers an unknown modelOverrides id into modelErrors instead of refusing the route', () => {
+    const deferred = resolveProfiles({
+      anthropic: { modelOverrides: { 'removed-model': { maxTokens: 4096 } } },
+    }, 'deferred').get('anthropic')
+    expect(deferred?.modelErrors.get('removed-model')).toMatch(/does not describe/)
+  })
+
+  it('lists every provider route the installed catalog ships', () => {
+    expect(catalogProviderIds()).toContain('openai')
+  })
+
+  it('serves every reasoning model on a private Responses gateway once the role is pinned', () => {
     const deferred = resolveProfiles({
       'acme-gateway': {
         api: 'openai-responses',

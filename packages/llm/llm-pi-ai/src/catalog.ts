@@ -339,6 +339,28 @@ function compatGate(api: string): Readonly<Record<string, CompatDisposition>> | 
   return (COMPAT_GATES as Readonly<Record<string, Readonly<Record<string, CompatDisposition>>>>)[api]
 }
 
+/**
+ * Whether a configured base URL names an OpenAI-family API host.
+ *
+ * Match host labels only: a private gateway may embed `api.openai.com` in its
+ * path without being OpenAI's endpoint.
+ */
+function isOpenAiEndpoint(baseURL: string): boolean {
+  const hostname = URL.parse(baseURL)?.hostname?.replace(/\.$/u, '').toLowerCase()
+  if (hostname === undefined || hostname.length === 0) return false
+  return OPENAI_FAMILY_HOSTS.some(host => hostname === host || hostname.endsWith(`.${host}`))
+}
+
+/**
+ * OpenRouter Chat Completions serves some catalogs through OpenAI's surface;
+ * pi-ai keeps the `developer` role only for those model ids and still requires
+ * an explicit compat switch before the route loads.
+ */
+function openRouterOpenAiStyleModel(provider: string, modelId: string, baseUrl: string, api: string): boolean {
+  if (api !== 'openai-completions') return false
+  if (provider !== 'openrouter' && !baseUrl.includes('openrouter.ai')) return false
+  return modelId.startsWith('anthropic/') || modelId.startsWith('openai/')
+}
 /** The field names one gate offers. */
 type OfferedIn<G> = { [K in keyof G]: G[K] extends 'offer' ? K : never }[keyof G]
 
@@ -870,15 +892,18 @@ const OPENAI_FAMILY_HOSTS: readonly string[] = [
  * otherwise, and Chat Completions for OpenRouter's `anthropic/` and `openai/`
  * models alone — the patched vendor keeps `system` everywhere else. The
  * result is a `400` whose repair is one configuration line, so the route
- * refuses the model up front rather than failing at the first request.
+ * would fail at the first request. Custom OpenAI Responses gateways default
+ * `compat.supportsDeveloperRole: false` during resolution so settings save
+ * without hand-editing compat; OpenRouter `openai/` and `anthropic/` models on
+ * Chat Completions still refuse until the deployment declares the switch.
  *
- * Two things keep a route out of that risk, and neither is a setting:
+ * Two things keep a route out of that risk without a default, and neither is a
+ * setting:
  *
  * - The endpoint the installed catalog names. pi-ai's catalog was built against
  *   that endpoint, so the role travels there by construction; only an endpoint
  *   the deployment chose can be the one that rejects it.
- * - An endpoint serving OpenAI's own API surface, which is what the role was
- *   written for.
+ * - An endpoint whose hostname serves OpenAI's own API surface.
  *
  * @param provider - the route key, for diagnostics.
  * @param entry - the configured model entry.
@@ -907,9 +932,33 @@ function developerRoleRisk(
   if (declared !== undefined) return false
   if (!sendsDeveloperRole(provider, entry.id, baseUrl, api)) return false
   if (catalogEndpoint) return false
-  const lower = baseUrl.toLowerCase()
-  if (OPENAI_FAMILY_HOSTS.some(host => lower.includes(host))) return false
+  if (isOpenAiEndpoint(baseUrl)) return false
   return true
+}
+
+/**
+ * Default `compat.supportsDeveloperRole: false` for a reasoning model on a
+ * custom gateway, or refuse OpenRouter models that still need an explicit switch.
+ */
+function applyDeveloperRoleCompatFloor(
+  provider: string,
+  entry: PiAiModelProfile,
+  baseUrl: string,
+  reasoning: boolean,
+  api: string,
+  route: PiAiCompatProfile | undefined,
+  catalogEndpoint: boolean,
+  compat: { compat: ModelCompat } | Record<string, never>,
+): { compat: ModelCompat } | Record<string, never> {
+  if (!developerRoleRisk(provider, entry, baseUrl, reasoning, api, route, catalogEndpoint)) return compat
+  if (openRouterOpenAiStyleModel(provider, entry.id, baseUrl, api)) {
+    invalid(provider, `model "${entry.id}" is a reasoning model on an endpoint pi-ai sends the \`developer\` role`
+      + ' to, which most OpenAI-compatible gateways reject with a 400. Set `compat.supportsDeveloperRole: false`'
+      + ' on this route or on the model entry so its system prompt travels as `system`, or set it to `true` to'
+      + ' declare the endpoint accepts the role')
+  }
+  const inherited = 'compat' in compat ? compat.compat : undefined
+  return { compat: { ...inherited, supportsDeveloperRole: false } as ModelCompat }
 }
 
 /**
@@ -982,11 +1031,9 @@ export interface RouteCatalog {
    * Reserved for route-level diagnostics; resolution currently leaves it
    * empty.
    *
-   * The one risk this package used to carry here — a reasoning model whose
-   * system prompt would travel as the `developer` role — is refused instead:
-   * strict resolution rejects the route, deferred resolution drops the model
-   * into `modelErrors`. The field stays so the `RouteCatalog` shape keeps
-   * working for existing readers.
+   * The field stays so the `RouteCatalog` shape keeps working for existing
+   * readers. Developer-role handling now defaults `supportsDeveloperRole:
+   * false` during resolution instead of emitting route-level warnings here.
    */
   warnings: readonly string[]
   /**
@@ -1102,15 +1149,16 @@ export function resolveRouteModels(
     const reasoning = resolveModelReasoning(provider, entry, base)
     // Resolved before the risk is refused: a model whose compat cannot be
     // resolved never reaches the wire, so it is not one the route refuses.
-    const compat = resolveModelCompat(provider, entry, request.compat, base, api)
-    if (developerRoleRisk(provider, entry, baseUrl, reasoning.reasoning, api, request.compat, catalogEndpoint)) {
-      // Both repairs are one line: collapse the role to `system`, or declare
-      // — with `true` — that this endpoint accepts it.
-      invalid(provider, `model "${entry.id}" is a reasoning model on an endpoint pi-ai sends the \`developer\` role`
-        + ' to, which most OpenAI-compatible gateways reject with a 400. Set `compat.supportsDeveloperRole: false`'
-        + ' on this route or on the model entry so its system prompt travels as `system`, or set it to `true` to'
-        + ' declare the endpoint accepts the role')
-    }
+    let compat = applyDeveloperRoleCompatFloor(
+      provider,
+      entry,
+      baseUrl,
+      reasoning.reasoning,
+      api,
+      request.compat,
+      catalogEndpoint,
+      resolveModelCompat(provider, entry, request.compat, base, api),
+    )
     return {
       // The installed entry lays the floor, and the fields below override it.
       // Enumerating instead would silently drop every `Model` field this
